@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Library · processing</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/8822e876207f07d1c8e600b251332ba4">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="rc {{dk}}">
+<div class="safe"></div>
+<div class="scroll col" style="gap:16px">
+<div class="row pad" style="gap:12px"><div class="grow"><p class="cap">3 documents in progress</p><h1 class="h1">Library</h1></div><span class="row" style="width:44px;height:44px;border-radius:22px;background:var(--act);color:var(--onact);justify-content:center;font-weight:700">A</span></div>
+<div class="row pad" style="gap:8px;overflow:hidden"><span class="chip on">All</span><span class="chip">PDF</span><span class="chip">Docs</span><span class="chip">Images</span><span class="chip">Notes</span></div>
+<div class="col pad" style="gap:12px">
+<p class="lbl">Processing</p>
+<div class="card row" style="padding:14px;gap:14px;align-items:flex-start"><div class="th">PDF</div><div class="col grow" style="gap:6px"><p class="h3" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Biochemistry Ch. 4 — Enzymes</p><p class="cap">Extracting text · page 9 of 41</p><div class="row" style="gap:10px"><span class="bdg am"><i></i>Processing</span><div class="bar am2 grow"><b style="width:22%"></b></div></div></div></div>
+<div class="card row" style="padding:14px;gap:14px;align-items:flex-start"><div class="th n2">IMG</div><div class="col grow" style="gap:6px"><p class="h3" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Whiteboard — sprint planning</p><p class="cap">Reading text from image</p><div class="row" style="gap:10px"><span class="bdg am"><i></i>Processing</span><div class="bar am2 grow"><b style="width:48%"></b></div></div></div></div>
+<div class="card row" style="padding:14px;gap:14px;align-items:flex-start"><div class="th">PDF</div><div class="col grow" style="gap:6px"><p class="h3" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Learning Science — Ch. 3–6</p><p class="cap">Summarizing · almost done</p><div class="row" style="gap:10px"><span class="bdg am"><i></i>Processing</span><div class="bar am2 grow"><b style="width:91%"></b></div></div></div></div>
+<p class="lbl" style="margin-top:4px">Needs attention</p>
+<div class="card row" style="padding:14px;gap:14px;align-items:center;border-color:var(--rd)"><div class="th" style="background:var(--rdb);color:var(--rd)">PDF</div><div class="col grow" style="gap:6px"><p class="h3" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Annual Report 2025</p><span class="bdg rd" style="align-self:flex-start"><i></i>Failed</span></div><a href="DetailFailed.dc.html" class="btn btns btnt" style="padding:0 16px"><i class="ic s i-refresh" aria-hidden="true"></i>Retry</a></div>
+</div>
+</div>
+<a href="AddContent.dc.html" class="fab" style="position:absolute;right:20px;bottom:100px"><i class="ic i-plus" aria-hidden="true"></i>Add</a>
+<dc-import name="Nav" active="lib" dark="{{dark}}" hint-size="390px,80px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false}}'>
+class Component extends DCLogic{renderVals(){return{dk:this.props.dark?'dark':'',dark:!!this.props.dark}}}
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ask · streaming</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/8822e876207f07d1c8e600b251332ba4">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="rc {{dk}}">
+<div class="safe"></div>
+<div class="row pad" style="gap:12px;height:56px"><h1 class="h2 grow">Ask</h1><a href="AskScope.dc.html" class="chip on" style="height:40px;border-radius:20px"><i class="ic s i-spark" aria-hidden="true"></i>Everything<i class="ic s i-down" aria-hidden="true"></i></a></div>
+<div class="scroll col pad" style="gap:16px;padding-top:8px">
+<div class="bu">What do my notes say about sleep and memory?</div>
+<div class="ba col" style="gap:14px">
+<div class="row" style="gap:8px"><i class="ic s i-spark acc" aria-hidden="true"></i><p class="lbl acc grow">Recall</p><span class="row cap" style="gap:8px">Reading 6 passages<span class="dots"><i></i><i></i><i></i></span></span></div>
+<p class="t">Across your library, sleep helps lock in what you studied. Your research notes say consolidation happens mostly in slow-wave sleep<span class="num">1</span>, and the Learning Science chapter recommends reviewing material shortly before bed<span class="num">2</span>, and<span class="caret"></span></p>
+<div class="col" style="gap:8px"><p class="lbl">Sources</p><div class="row" style="gap:8px"><div class="sk" style="width:172px;height:30px;border-radius:15px"></div><div class="sk" style="width:120px;height:30px;border-radius:15px"></div></div></div>
+</div>
+</div>
+<div class="pad" style="padding-bottom:12px"><div class="compose"><span class="grow">Answering…</span><span class="send" style="background:var(--act);color:var(--onact)"><span style="width:14px;height:14px;border-radius:3px;background:currentColor;display:block"></span></span></div></div>
+<dc-import name="Nav" active="ask" dark="{{dark}}" hint-size="390px,80px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false}}'>
+class Component extends DCLogic{renderVals(){return{dk:this.props.dark?'dark':'',dark:!!this.props.dark}}}
+</script>
+</body>
+</html>

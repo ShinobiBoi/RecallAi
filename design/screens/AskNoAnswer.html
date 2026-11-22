@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ask · no answer found</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/8822e876207f07d1c8e600b251332ba4">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="rc {{dk}}">
+<div class="safe"></div>
+<div class="row pad" style="gap:12px;height:56px"><h1 class="h2 grow">Ask</h1><a href="AskScope.dc.html" class="chip on" style="height:40px;border-radius:20px"><i class="ic s i-folder" aria-hidden="true"></i>Neuroscience<i class="ic s i-down" aria-hidden="true"></i></a></div>
+<div class="scroll col pad" style="gap:16px;padding-top:8px">
+<div class="bu">What is the capital gains tax rate?</div>
+<div class="ba col" style="gap:14px">
+<div class="row" style="gap:12px;align-items:flex-start"><span style="width:40px;height:40px;border-radius:20px;background:var(--sf2);color:var(--ink2);display:flex;align-items:center;justify-content:center;flex:none"><i class="ic i-search" aria-hidden="true"></i></span><div class="col" style="gap:4px"><p class="h3">No answer found in your documents</p><p class="ts mut">None of the 12 items in Neuroscience mention capital gains tax. Recall won't guess from outside your library.</p></div></div>
+<hr class="hr">
+<div class="col" style="gap:10px">
+<a href="AskScope.dc.html" class="btn btnt btns" style="justify-content:flex-start;gap:10px"><i class="ic s i-lib" aria-hidden="true"></i>Search everything instead</a>
+<a href="AddContent.dc.html" class="btn btno btns" style="justify-content:flex-start;gap:10px"><i class="ic s i-plus" aria-hidden="true"></i>Add a document that covers it</a>
+</div>
+<p class="cap">Prefer a general answer? It won't be checked against your files and won't have citations.</p>
+<a href="AskNoAnswer.dc.html" class="ts acc" style="font-weight:600">Answer from general knowledge</a>
+</div>
+</div>
+<div class="pad" style="padding-bottom:12px"><div class="compose"><span class="grow">Ask in Neuroscience</span><span class="send"><i class="ic i-up" aria-hidden="true"></i></span></div></div>
+<dc-import name="Nav" active="ask" dark="{{dark}}" hint-size="390px,80px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false}}'>
+class Component extends DCLogic{renderVals(){return{dk:this.props.dark?'dark':'',dark:!!this.props.dark}}}
+</script>
+</body>
+</html>

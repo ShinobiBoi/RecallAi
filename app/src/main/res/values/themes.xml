@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.RecallAi" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!--
+      System splash is plain brand indigo with no icon. The full design (rings, logo, wordmark,
+      tagline) is drawn by the Compose SplashScreen right after, so the hand-off has no jump.
+    -->
+    <style name="Theme.RecallAi.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/brand_indigo</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="postSplashScreenTheme">@style/Theme.RecallAi</item>
+    </style>
+</resources>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ask · scope selector</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/8822e876207f07d1c8e600b251332ba4">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600&display=swap">
+<style>body{margin:0}.rad{width:22px;height:22px;border-radius:11px;border:2px solid var(--ink3);flex:none}.rad.on{border:6px solid var(--ac)}</style>
+</helmet>
+<div class="rc {{dk}}">
+<div style="position:absolute;inset:0"><dc-import name="AskAnswer" dark="{{dark}}" hint-size="390px,844px"></dc-import></div>
+<a href="AskAnswer.dc.html" class="scrim" aria-label="Close"></a>
+<div class="sheet col">
+<div class="grab"></div>
+<h2 class="h2">Ask in</h2>
+<p class="ts mut" style="margin:4px 0 16px">Choose what Recall is allowed to read for this question.</p>
+<div class="col" style="gap:10px">
+<a href="AskAnswer.dc.html" class="opt on"><span class="ico"><i class="ic i-file" aria-hidden="true"></i></span><span class="col grow"><span class="h3">This document</span><span class="cap">Learning_Science.pdf · 48 pages</span></span><span class="rad on"></span></a>
+<a href="AskAnswer.dc.html" class="opt"><span class="ico"><i class="ic i-folder" aria-hidden="true"></i></span><span class="col grow"><span class="h3">Collection</span><span class="cap">Neuroscience · 12 items</span></span><span class="rad"></span></a>
+<a href="AskAnswer.dc.html" class="opt"><span class="ico"><i class="ic i-lib" aria-hidden="true"></i></span><span class="col grow"><span class="h3">Everything</span><span class="cap">All 47 items in your library</span></span><span class="rad"></span></a>
+</div>
+<a href="AskAnswer.dc.html" class="btn" style="margin-top:18px">Apply</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false}}'>
+class Component extends DCLogic{renderVals(){return{dk:this.props.dark?'dark':'',dark:!!this.props.dark}}}
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Splash</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/8822e876207f07d1c8e600b251332ba4">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="rc {{dk}}" style="background:#3B31B8;color:#fff;align-items:center;justify-content:center">
+<div style="position:absolute;left:50%;top:44%;width:560px;height:560px;margin:-280px 0 0 -280px;border-radius:50%;border:1px solid rgba(255,255,255,.12)"></div>
+<div style="position:absolute;left:50%;top:44%;width:400px;height:400px;margin:-200px 0 0 -200px;border-radius:50%;border:1px solid rgba(255,255,255,.18)"></div>
+<div style="position:absolute;left:50%;top:44%;width:250px;height:250px;margin:-125px 0 0 -125px;border-radius:50%;border:1px solid rgba(255,255,255,.28)"></div>
+<div class="col" style="align-items:center;gap:20px;margin-top:-40px;position:relative">
+<a href="Onboarding1.dc.html" style="width:88px;height:88px;border-radius:28px;background:#fff;color:#3B31B8;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 32px rgba(10,6,60,.4)" aria-label="Recall AI"><i class="ic xl i-spark" aria-hidden="true"></i></a>
+<div class="col" style="align-items:center;gap:8px"><h1 style="margin:0;font-size:36px;line-height:40px;font-weight:700;letter-spacing:-.025em">Recall AI</h1><p class="t" style="color:#DAD6FF;text-align:center;max-width:240px">Your second brain, grounded in your own documents.</p></div>
+</div>
+<div class="row" style="position:absolute;bottom:64px;left:0;right:0;justify-content:center;gap:6px"><span class="dot" style="background:#fff"></span><span class="dot" style="background:rgba(255,255,255,.5)"></span><span class="dot" style="background:rgba(255,255,255,.3)"></span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false}}'>
+class Component extends DCLogic{renderVals(){return{dk:this.props.dark?'dark':'',dark:!!this.props.dark}}}
+</script>
+</body>
+</html>

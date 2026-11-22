@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Document · Ask tab</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/8822e876207f07d1c8e600b251332ba4">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600&display=swap">
+<style>body{margin:0}.tab{padding:0 10px}</style>
+</helmet>
+<div class="rc {{dk}}">
+<div class="safe"></div>
+<div class="row" style="padding:0 8px;gap:4px"><a href="DetailSummary.dc.html" class="ib" aria-label="Back"><i class="ic i-back" aria-hidden="true"></i></a><p class="h3 grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Learning Science — Ch. 3–6</p><button class="ib" aria-label="More"><i class="ic i-more" aria-hidden="true"></i></button></div>
+<div class="tabs" style="margin-top:4px;padding:0 4px"><a href="DetailSummary.dc.html" class="tab">Summary</a><span class="tab on">Ask</span><a href="DetailFlashcards.dc.html" class="tab">Flashcards</a><a href="DetailQuizzes.dc.html" class="tab">Quizzes</a><a href="DetailInfo.dc.html" class="tab">Details</a></div>
+<div class="scroll col pad" style="gap:14px;padding-top:24px">
+<div class="col" style="gap:6px"><h2 class="h2">Ask this document</h2><p class="t mut">Answers come only from these 48 pages, each with the page it came from.</p></div>
+<p class="lbl" style="margin-top:8px">Try asking</p>
+<a href="AskAnswer.dc.html" class="tonal row" style="padding:14px 16px;gap:12px"><i class="ic s i-spark acc" aria-hidden="true"></i><span class="t grow">What is the spacing effect?</span><i class="ic s i-right mut" aria-hidden="true"></i></a>
+<a href="AskAnswer.dc.html" class="tonal row" style="padding:14px 16px;gap:12px"><i class="ic s i-spark acc" aria-hidden="true"></i><span class="t grow">Summarize chapter 5 in three bullets</span><i class="ic s i-right mut" aria-hidden="true"></i></a>
+<a href="AskAnswer.dc.html" class="tonal row" style="padding:14px 16px;gap:12px"><i class="ic s i-spark acc" aria-hidden="true"></i><span class="t grow">Which studies does the author cite on sleep?</span><i class="ic s i-right mut" aria-hidden="true"></i></a>
+</div>
+<div class="pad" style="padding-bottom:28px"><div class="compose"><span class="grow">Ask anything about this document</span><span class="send"><i class="ic i-up" aria-hidden="true"></i></span></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false}}'>
+class Component extends DCLogic{renderVals(){return{dk:this.props.dark?'dark':'',dark:!!this.props.dark}}}
+</script>
+</body>
+</html>

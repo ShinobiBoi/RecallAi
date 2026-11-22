@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Library</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/8822e876207f07d1c8e600b251332ba4">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="rc {{dk}}">
+<div class="safe"></div>
+<div class="scroll col" style="gap:16px">
+<div class="row pad" style="gap:12px">
+<div class="grow"><p class="cap">Good morning, Amira</p><h1 class="h1">Library</h1></div>
+<a href="Settings.dc.html" aria-label="Profile" class="row" style="width:44px;height:44px;border-radius:22px;background:var(--act);color:var(--onact);justify-content:center;font-weight:700">A</a>
+</div>
+<div class="pad"><a href="Search.dc.html" class="search"><i class="ic i-search" aria-hidden="true"></i><span class="grow">Search across everything you saved</span><i class="ic i-sliders" aria-hidden="true"></i></a></div>
+<div class="row pad" style="gap:8px;overflow:hidden">
+<span class="chip on">All</span><span class="chip">PDF</span><span class="chip">Docs</span><span class="chip">Images</span><span class="chip">Notes</span>
+</div>
+<div class="col" style="gap:10px">
+<div class="row pad"><p class="h3 grow">Collections</p><a href="Collections.dc.html" class="ts acc" style="font-weight:600">See all</a></div>
+<div class="row pad" style="gap:12px;overflow:hidden">
+<div class="tonal col" style="width:140px;height:84px;padding:14px;justify-content:space-between;flex:none"><i class="ic i-folder acc" aria-hidden="true"></i><div><p class="ts" style="font-weight:600">Neuroscience</p><p class="cap">12 items</p></div></div>
+<div class="tonal col" style="width:140px;height:84px;padding:14px;justify-content:space-between;flex:none"><i class="ic i-folder acc" aria-hidden="true"></i><div><p class="ts" style="font-weight:600">Work</p><p class="cap">8 items</p></div></div>
+<div class="tonal col" style="width:140px;height:84px;padding:14px;justify-content:space-between;flex:none"><i class="ic i-folder acc" aria-hidden="true"></i><div><p class="ts" style="font-weight:600">Languages</p><p class="cap">5 items</p></div></div>
+</div>
+</div>
+<div class="col pad" style="gap:12px">
+<div class="row"><p class="h3 grow">Recent</p><span class="cap">Newest first</span></div>
+<a href="DetailProcessing.dc.html" class="card row" style="padding:14px;gap:14px;align-items:flex-start">
+<div class="th">PDF</div>
+<div class="col grow" style="gap:6px">
+<p class="h3" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Learning Science — Ch. 3–6</p>
+<p class="cap">48 pages · Just now</p>
+<div class="row" style="gap:10px"><span class="bdg am"><i></i>Processing</span><div class="bar am2 grow"><b style="width:62%"></b></div></div>
+</div>
+</a>
+<a href="DetailSummary.dc.html" class="card row" style="padding:14px;gap:14px;align-items:flex-start">
+<div class="th">PDF</div>
+<div class="col grow" style="gap:6px">
+<p class="h3" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Q3 Product Strategy</p>
+<p class="cap">22 pages · Yesterday</p>
+<div class="row" style="gap:8px"><span class="bdg gr"><i></i>Ready</span><span class="tag">work</span></div>
+</div>
+<i class="ic i-more" style="color:var(--ink3)" aria-hidden="true"></i>
+</a>
+<a href="DetailSummary.dc.html" class="card row" style="padding:14px;gap:14px;align-items:flex-start">
+<div class="th n2">NOTE</div>
+<div class="col grow" style="gap:6px">
+<p class="h3" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Sleep and memory — research notes</p>
+<p class="cap">1,240 words · Mon</p>
+<div class="row" style="gap:8px"><span class="bdg gr"><i></i>Ready</span><span class="tag">neuroscience</span></div>
+</div>
+<i class="ic i-more" style="color:var(--ink3)" aria-hidden="true"></i>
+</a>
+</div>
+</div>
+<a href="AddContent.dc.html" class="fab" style="position:absolute;right:20px;bottom:100px"><i class="ic i-plus" aria-hidden="true"></i>Add</a>
+<dc-import name="Nav" active="lib" dark="{{dark}}" hint-size="390px,80px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false}}'>
+class Component extends DCLogic{renderVals(){return{dk:this.props.dark?'dark':'',dark:!!this.props.dark}}}
+</script>
+</body>
+</html>
