@@ -1,85 +1,8 @@
 <resources>
     <string name="app_name">Recall AI</string>
 
-    <!-- Common -->
-    <string name="action_cancel">Cancel</string>
-    <string name="cd_back">Back</string>
-    <string name="cd_show_password">Show password</string>
-    <string name="cd_hide_password">Hide password</string>
-    <string name="label_name">Name</string>
-    <string name="label_email">Email</string>
-    <string name="label_password">Password</string>
-
-    <string name="cd_loading">Loading</string>
-    <string name="cd_page_indicator">Page %1$d of %2$d</string>
-    <string name="doc_type_pdf">PDF</string>
-    <string name="status_ready">Ready</string>
-
     <!-- Splash -->
     <string name="splash_tagline">Your second brain, grounded in your own documents.</string>
-
-    <!-- Onboarding -->
-    <string name="onboarding_skip">Skip</string>
-    <string name="onboarding_next">Next</string>
-    <string name="onboarding_get_started">Get started</string>
-    <string name="onboarding_1_title">Everything you read, in one place</string>
-    <string name="onboarding_1_body">Add your PDFs. Recall reads them so you don\'t have to search folders.</string>
-    <string name="onboarding_2_title">Ask. Get answers with sources.</string>
-    <string name="onboarding_2_body">Recall answers only from your own content and shows the exact page, so you can check it in a tap.</string>
-    <string name="onboarding_3_title">Find it by meaning</string>
-    <string name="onboarding_3_body">Search in your own words. Recall finds the right passage even when the document says it differently.</string>
-    <string name="onboarding_sample_doc_1">Lecture notes.pdf</string>
-    <string name="onboarding_sample_doc_2">Lease_2026.pdf</string>
-    <string name="onboarding_sample_doc_3">Q3 Strategy.pdf</string>
-    <string name="onboarding_sample_question">When does my lease renew?</string>
-    <string name="onboarding_sample_answer">Your lease renews on 1 March, and you need to give 60 days\' notice if you want to leave.</string>
-    <string name="onboarding_sample_citation">Lease_2026.pdf · p.7</string>
-    <string name="onboarding_answer_caption">Every answer links back to the page it came from</string>
-    <string name="onboarding_sample_query">how to remember things longer</string>
-    <string name="onboarding_top_match">Top match</string>
-    <string name="onboarding_sample_passage">Review just as recall begins to fade.</string>
-    <string name="onboarding_sample_passage_source">Learning_Science.pdf · p.12 · 94% match</string>
-
-    <!-- Sign in -->
-    <string name="sign_in_title">Welcome back</string>
-    <string name="sign_in_subtitle">Sign in to pick up where you left off.</string>
-    <string name="sign_in_button">Sign in</string>
-    <string name="sign_in_footer_prompt">New to Recall?</string>
-    <string name="sign_in_footer_action">Create an account</string>
-
-    <!-- Sign up -->
-    <string name="sign_up_title">Create your account</string>
-    <string name="sign_up_subtitle">Your library stays private and is only used to answer your questions.</string>
-    <string name="sign_up_button">Create account</string>
-    <string name="sign_up_terms">I agree to the Terms and Privacy Policy.</string>
-    <string name="sign_up_footer_prompt">Already have an account?</string>
-    <string name="sign_up_footer_action">Sign in</string>
-    <string name="confirm_email_title">Check your inbox</string>
-    <string name="confirm_email_body">We sent a confirmation link to %1$s. Open it, then sign in.</string>
-    <string name="confirm_email_action">Go to sign in</string>
-    <string name="password_strength_too_short">Use at least 8 characters</string>
-    <string name="password_strength_weak">Weak — add a number and a symbol</string>
-    <string name="password_strength_good">Good — add a number or symbol to make it strong</string>
-    <string name="password_strength_strong">Strong password</string>
-
-    <!-- Validation -->
-    <string name="error_name_empty">Enter your name</string>
-    <string name="error_email_empty">Enter your email</string>
-    <string name="error_email_invalid">Enter a valid email address</string>
-    <string name="error_password_empty">Enter your password</string>
-    <string name="error_password_too_short">Use at least %1$d characters</string>
-    <string name="error_terms_required">Please accept the Terms to continue</string>
-
-    <!-- Data errors -->
-    <string name="error_no_internet">No internet connection. Check your network and try again.</string>
-    <string name="error_timeout">The request timed out. Please try again.</string>
-    <string name="error_server">Something went wrong on our side. Please try again.</string>
-    <string name="error_unknown">Something went wrong. Please try again.</string>
-    <string name="error_invalid_credentials">Wrong email or password.</string>
-    <string name="error_email_taken">An account with this email already exists.</string>
-    <string name="error_weak_password">That password is too weak. Try a longer one.</string>
-    <string name="error_email_not_confirmed">Confirm your email first. Check your inbox for the link.</string>
-    <string name="error_rate_limited">Too many attempts. Wait a moment and try again.</string>
 
     <!-- Tabs -->
     <string name="tab_library">Library</string>
@@ -92,10 +15,4 @@
     <string name="search_placeholder_body">Find passages across your documents, even when the words don\'t match.</string>
     <string name="ask_placeholder_title">Ask your documents</string>
     <string name="ask_placeholder_body">Answers come only from what you\'ve saved, with page citations.</string>
-
-    <!-- Profile -->
-    <string name="profile_title">Profile</string>
-    <string name="profile_sign_out">Sign out</string>
-    <string name="sign_out_dialog_title">Sign out?</string>
-    <string name="sign_out_dialog_body">You can sign back in any time with your email and password.</string>
 </resources>

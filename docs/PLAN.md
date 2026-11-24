@@ -24,11 +24,11 @@ Recall AI is an Android app where a user uploads PDFs and gets a summary of each
 | Decision | Why |
 |---|---|
 | Kotlin + Jetpack Compose + Material 3 | Modern native Android UI. M3 is restyled to match the design. |
-| Single Gradle module, `ui / domain / data` packages | Keeps the MVP simple. Layer rules are enforced by convention and review, not by modules. |
-| MVI with **State / Action / Event** (android-presentation-mvi skill) | One-way data flow that is easy to test. Matches the installed skill. |
-| **Koin** for DI | Matches the installed skill. Less boilerplate than Hilt, and no annotation processing. |
+| **Multi-module, small pattern** (`:app`, `:core:model/domain/data/designsystem/testing`, one `:feature:*` each) with `build-logic` convention plugins | Changed 2026-11-22 (R1) from a single module, at the user's request, to follow the updated android-module-structure skill. Layer rules are now enforced by the build: features can't see `core:data` or each other. |
+| MVI with **State / Action / Event** (android-presentation-mvi skill); ViewModels call **use cases only** | One-way data flow that is easy to test. Matches the installed skills. |
+| **Hilt** for DI (KSP) | Changed 2026-11-22 (R1) from Koin: the updated skills (di-hilt, presentation-mvi) are written for Hilt, and Hilt collects each module's bindings with no central registration. |
 | Coroutines + Flow | Standard async and reactive streams from Room to the UI. |
-| **supabase-kt** (Auth, Postgrest, Storage, Functions, Realtime) | Official Kotlin client. Built on Ktor, which the data-layer skill also uses. |
+| **supabase-kt** (Auth, Postgrest, Storage, Functions, Realtime), only inside `:core:data` | Official Kotlin client: session refresh and Realtime for free. Kept on 2026-11-22 (user's choice) although the updated data-layer skill uses Retrofit; `safeSupabaseCall` stands in for `safeCall`. Retrofit/raw HTTP only if M6 SSE needs it. |
 | Supabase is the source of truth and **Room is a read cache** | The UI stays instant and reactive without the cost of a full offline-first design. |
 | On-device text extraction with **PdfBox-Android** | Gives exact per-page text for citations, and avoids Edge Function CPU limits. |
 | **WorkManager** runs the upload and extraction | Survives app kill or restart, retries, and works with network constraints. |
@@ -45,38 +45,39 @@ Recall AI is an Android app where a user uploads PDFs and gets a summary of each
 | Tests use JUnit5 + AssertK + Turbine + fakes | Matches the unit-testing skill. Fakes are less brittle than mocks. |
 | Limits of 20 MB / 300 pages | Fits the Supabase free tier and keeps Gemini cost and time per document bounded. |
 
-## 3. Package structure (single module `app`, `com.besha.recallai`)
+## 3. Module structure (small multi-module pattern, `com.besha.recallai.*`)
 
 ```
-core/            Result, DataError, UiText, DispatcherProvider, Koin modules (di/)
-domain/          pure Kotlin, no Android imports
-  model/         Document, DocumentStatus, Summary, Chunk/Passage, ChatSession, ChatMessage, Citation, User
-  repository/    AuthRepository, DocumentRepository, SearchRepository, ChatRepository (interfaces)
-  usecase/       only where real logic exists (e.g. ValidatePdf)
-data/
-  local/         Room db, entities, DAOs
-  remote/        supabase client, DTOs, edge-function APIs (incl. SSE)
-  pdf/           PdfTextExtractor (PdfBox), PdfFileCache
-  worker/        ProcessDocumentWorker
-  mapper/        DTO ↔ entity ↔ domain
-  repository/    implementations
-ui/
-  theme/         Color, Type, Shape, ExtendedColors, RecallTheme
-  components/    shared composables (DocCard, StatusBadge, CitationChip, ...)
-  navigation/    routes, NavHost, bottom bar
-  feature/       auth, library, detail, chat, viewer, search, profile
-                 each: XState, XAction, XEvent, XViewModel, XRoot, XScreen
-supabase/        (repo root) migrations/ and functions/ (ingest, summarize, search, chat)
+build-logic/          convention plugins: recallai.android.application / .library / .compose / .feature,
+                      recallai.jvm.library, recallai.hilt
+app/                  RecallApplication (@HiltAndroidApp), MainActivity, MainViewModel (root state), splash,
+                      SignedOutNavHost + MainScaffold (wire the feature graphs and cross-feature lambdas)
+core/model/   (JVM)   shared domain models: User, AuthState, SignUpOutcome (later Document, ChatMessage, ...)
+core/domain/  (JVM)   util/ Result, Error, DataError, AuthError, Dispatcher qualifier
+                      repository/ interfaces (AuthRepository, OnboardingRepository; later DocumentRepository, ...)
+                      usecase/ use cases shared by 2+ features
+core/data/            everything internal: supabase/ (client + BuildConfig keys), network/ (safeSupabaseCall),
+                      <type>/ data sources + repository impls + mappers, di/ (DataModule @Binds, DataStore,
+                      dispatchers). Room, PdfBox and the WorkManager worker go here in M2/M3.
+core/designsystem/    theme/ (RecallTheme, RecallIcons), components/ (shared composables), util/ (UiText,
+                      ObserveAsEvents, DataError.toUiText), shared strings
+core/testing/ (JVM)   fakes + MainDispatcherExtension (testImplementation only)
+feature/<name>/       presentation/ (screens, ViewModels, routes, <name>Graph), domain/usecase/ (feature-only use
+                      cases), data/ + di/ only if the feature owns data nobody else uses.
+                      Today: auth, onboarding, profile. Next: library (M2), detail (M4), search (M5), ask + viewer (M6).
+supabase/             (repo root) migrations/ and functions/ (ingest, summarize, search, chat)
 ```
 
-Dependency direction is `ui → domain ← data`. `ui` never imports `data`.
+Dependency direction is `feature → core:domain ← core:data`. Features never depend on `core:data` or on each other.
+Beginner walkthrough of how the modules connect: `docs/guides/multi-module.md`.
 
 ## 4. MVI convention (summary)
 
 - **`XState`** is an immutable data class holding everything the screen renders. It is exposed as `StateFlow<XState>`.
 - **`XAction`** is a sealed interface of user intents (clicks, text changes) sent to `XViewModel.onAction(action)`.
 - **`XEvent`** is a sealed interface of one-off effects (navigate, show a snackbar). It is sent through a `Channel` and collected with `ObserveAsEvents`.
-- **`XRoot`** gets the ViewModel through `koinViewModel()`, collects state and events, and passes navigation callbacks. **`XScreen`** is stateless (`state`, `onAction`) and previewable.
+- **`XRoot`** gets the ViewModel through `hiltViewModel()`, collects state and events, and passes navigation callbacks. **`XScreen`** is stateless (`state`, `onAction`, plus direct click callbacks for plain navigation) and previewable.
+- **`XViewModel`** is an `internal @HiltViewModel` that injects use cases only. `XEvent` exists only when the ViewModel alone knows about the effect.
 - The worked example comes in **M2** (Library).
 
 ## 5. Data model (overview, no SQL yet)
@@ -185,6 +186,13 @@ Download PDF from Storage to cache (once) ─► PdfRenderer opens the cited pag
 | Open: password reset | Not in MVP. The "Forgot password" link stays hidden. |
 
 ## Notes for next session
+- 2026-11-22: **R1 refactor done** (plan: `docs/milestones/R1-multi-module.md`). Multi-module + Hilt, same app behaviour as M1.
+  - Done: git repo initialised with a baseline commit of M1 (`9196f61`). `build-logic` convention plugins; modules `:app`, `:core:model`, `:core:domain`, `:core:data`, `:core:designsystem`, `:core:testing`, `:feature:auth`, `:feature:onboarding`, `:feature:profile`. Koin removed, Hilt everywhere. ViewModels use use cases. `AuthError` (rejected vs network) and `DataError.Local` added. Sign-up name/email/terms survive process death. Click navigation goes straight to callbacks. `RecallIcons` covers every icon, so material-icons-extended is gone. `assembleDebug` passes, and 88 unit tests pass (up from 50).
+  - Bugs fixed on the way: the Profile avatar initial cut emoji in half (now the first grapheme). Emails with a pasted zero-width space or other invisible characters passed validation. Password length counted UTF-16 units, so emoji counted double.
+  - Versions: Hilt 2.59.2 (first with AGP 9 support), KSP 2.3.4, androidx.hilt 1.3.0 (1.4 needs newer lifecycle/SDK).
+  - Gotchas: the Gradle root project is now `RecallAi` (type-safe project accessors reject the space). Feature modules reach shared strings via `import com.besha.recallai.core.designsystem.R as DesignSystemR` (non-transitive R). Use cases are one class per file.
+  - Not done: the M1 demo on a device hasn't been rerun since the refactor (the user should run it). The refactor itself isn't committed yet. The onboarding illustrations still have three hard-coded `sp` overrides from M1.
+  - **Next:** when the user asks, write `docs/milestones/M2-upload-library.md`. Put Library in a new `:feature:library`, `documents` data in `core:data/document/`, Room in `core:data`, and the worker as a `@HiltWorker` with `HiltWorkerFactory` in `RecallApplication`.
 - 2026-11-22: Big plan written. Design copied to `design/`. No app code yet. Next step: when the user asks, write `docs/milestones/M1-skeleton-auth.md`.
 - 2026-11-22: **M1 done.** The user ran the demo on a device and it passed. Onboarding page 3 stays as search (user's decision). Still open: bundling the Inter + Source Serif 4 fonts needs the user's OK. **Next:** when the user asks, write `docs/milestones/M2-upload-library.md` (Room, `documents` table + RLS + storage bucket, upload worker, Library screens, the worked MVI example, and a `DispatcherProvider`).
 - 2026-11-22: **Splash + onboarding added to M1.**

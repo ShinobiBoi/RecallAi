@@ -7,7 +7,7 @@ Source: Claude Design canvas "Recall AI — Mobile UI"
 - `screens/*.html`: one file per artboard, 390×844 px phone frames. They are HTML mockups and are not meant to render on their own. Read the markup and class names, then match them using `tokens.css`.
 
 ## Rules for UI work
-- Map tokens to the Compose theme (`ui/theme`) once. Screens use `MaterialTheme` and project tokens and never hard-code hex values.
+- Map tokens to the Compose theme (`:core:designsystem`, package `core.designsystem.theme`) once. Components shared by 2+ features live in `core.designsystem.components`; one-feature pieces stay `internal` in that feature. Screens use `MaterialTheme` and project tokens and never hard-code hex values.
 - Ship both light and dark themes (dark = `.dark` block in `tokens.css`). Dynamic color stays off.
 - Fonts: **Inter** (UI) and **Source Serif 4** (AI summary text, passages, viewer page). Bundle both in `res/font`.
 - Use Material 3 components restyled to match. Don't rebuild Material components from scratch.

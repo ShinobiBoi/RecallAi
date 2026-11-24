@@ -1,5 +1,7 @@
 # R1: Multi-module + Hilt refactor to the updated skills (Level 2 plan)
 
+> **Status: code done on 2026-11-22.** `assembleDebug` passes and 88 unit tests pass. The device demo hasn't been rerun yet. Small deviations from this plan: Contract files stay separate from the Screen files, and validation got a `ValidateNameUseCase` and a `GetPasswordStrengthUseCase` too.
+
 **Why:** you updated the Android skills and asked to rewrite the M1 code to follow them, and to move from one `app` module to multi-module. The updated skills use the **small multi-module pattern** with **Hilt**. Your decisions (2026-11-22):
 - **DI: switch Koin → Hilt.**
 - **Networking: keep supabase-kt**, hidden inside `:core:data` behind repositories. Retrofit is not added now; it may come in M6 if SSE chat needs a raw HTTP client.

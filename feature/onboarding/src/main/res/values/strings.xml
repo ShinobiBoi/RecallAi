@@ -1,0 +1,24 @@
+<resources>
+    <string name="cd_page_indicator">Page %1$d of %2$d</string>
+
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_get_started">Get started</string>
+    <string name="onboarding_1_title">Everything you read, in one place</string>
+    <string name="onboarding_1_body">Add your PDFs. Recall reads them so you don\'t have to search folders.</string>
+    <string name="onboarding_2_title">Ask. Get answers with sources.</string>
+    <string name="onboarding_2_body">Recall answers only from your own content and shows the exact page, so you can check it in a tap.</string>
+    <string name="onboarding_3_title">Find it by meaning</string>
+    <string name="onboarding_3_body">Search in your own words. Recall finds the right passage even when the document says it differently.</string>
+    <string name="onboarding_sample_doc_1">Lecture notes.pdf</string>
+    <string name="onboarding_sample_doc_2">Lease_2026.pdf</string>
+    <string name="onboarding_sample_doc_3">Q3 Strategy.pdf</string>
+    <string name="onboarding_sample_question">When does my lease renew?</string>
+    <string name="onboarding_sample_answer">Your lease renews on 1 March, and you need to give 60 days\' notice if you want to leave.</string>
+    <string name="onboarding_sample_citation">Lease_2026.pdf · p.7</string>
+    <string name="onboarding_answer_caption">Every answer links back to the page it came from</string>
+    <string name="onboarding_sample_query">how to remember things longer</string>
+    <string name="onboarding_top_match">Top match</string>
+    <string name="onboarding_sample_passage">Review just as recall begins to fade.</string>
+    <string name="onboarding_sample_passage_source">Learning_Science.pdf · p.12 · 94% match</string>
+</resources>

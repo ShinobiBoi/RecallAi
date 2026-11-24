@@ -1,0 +1,20 @@
+<resources>
+    <!-- Shared by components -->
+    <string name="action_cancel">Cancel</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_show_password">Show password</string>
+    <string name="cd_hide_password">Hide password</string>
+    <string name="cd_loading">Loading</string>
+    <string name="doc_type_pdf">PDF</string>
+    <string name="status_ready">Ready</string>
+
+    <!-- Data errors (DataError.toUiText) -->
+    <string name="error_no_internet">No internet connection. Check your network and try again.</string>
+    <string name="error_timeout">The request timed out. Please try again.</string>
+    <string name="error_server">Something went wrong on our side. Please try again.</string>
+    <string name="error_unknown">Something went wrong. Please try again.</string>
+    <string name="error_rate_limited">Too many attempts. Wait a moment and try again.</string>
+    <string name="error_unauthorized">Your session has expired. Please sign in again.</string>
+    <string name="error_payload_too_large">That file is too large.</string>
+    <string name="error_disk_full">Your device is out of storage space.</string>
+</resources>

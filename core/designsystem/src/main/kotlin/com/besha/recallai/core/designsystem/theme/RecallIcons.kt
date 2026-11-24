@@ -1,0 +1,121 @@
+package com.besha.recallai.core.designsystem.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.unit.dp
+
+/**
+ * The design's own stroke icons, copied from design/tokens.css (24×24 viewBox, 1.8 stroke,
+ * round caps/joins). Circles and rects are rewritten as paths. Use these instead of Material icons.
+ */
+object RecallIcons {
+
+    val Spark: ImageVector by lazy {
+        strokeIcon(
+            "Spark",
+            "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z",
+            "M19 16v4M17 18h4",
+        )
+    }
+
+    val ChevronRight: ImageVector by lazy {
+        strokeIcon("ChevronRight", "M9 5l7 7-7 7", autoMirror = true)
+    }
+
+    val Back: ImageVector by lazy {
+        strokeIcon("Back", "M15 5l-7 7 7 7", autoMirror = true)
+    }
+
+    val File: ImageVector by lazy {
+        strokeIcon(
+            "File",
+            "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z",
+            "M14 3v5h5M9 13h6M9 17h6",
+        )
+    }
+
+    val Search: ImageVector by lazy {
+        strokeIcon(
+            "Search",
+            "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z",
+            "m20 20-3.5-3.5",
+        )
+    }
+
+    val Library: ImageVector by lazy {
+        strokeIcon(
+            "Library",
+            "M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z",
+            "M4 20a2 2 0 0 0 2 2h13v-4",
+        )
+    }
+
+    val Chat: ImageVector by lazy {
+        strokeIcon("Chat", "M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z")
+    }
+
+    val User: ImageVector by lazy {
+        strokeIcon(
+            "User",
+            "M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8z",
+            "M4 21a8 8 0 0 1 16 0",
+        )
+    }
+
+    val Mail: ImageVector by lazy {
+        strokeIcon(
+            "Mail",
+            "M6 5h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z",
+            "M3 8l9 6 9-6",
+        )
+    }
+
+    val Lock: ImageVector by lazy {
+        strokeIcon(
+            "Lock",
+            "M8 11h8a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-3a3 3 0 0 1 3-3z",
+            "M8 11V8a4 4 0 0 1 8 0v3",
+        )
+    }
+
+    val Eye: ImageVector by lazy {
+        strokeIcon("Eye", EYE_OUTLINE, EYE_PUPIL)
+    }
+
+    /** The design has no eye-off glyph: the eye with a diagonal slash. */
+    val EyeOff: ImageVector by lazy {
+        strokeIcon("EyeOff", EYE_OUTLINE, EYE_PUPIL, "M4 4l16 16")
+    }
+
+    val Logout: ImageVector by lazy {
+        strokeIcon("Logout", "M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9", autoMirror = true)
+    }
+
+    private const val EYE_OUTLINE = "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"
+    private const val EYE_PUPIL = "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"
+
+    private fun strokeIcon(name: String, vararg paths: String, autoMirror: Boolean = false): ImageVector =
+        ImageVector.Builder(
+            name = name,
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+            autoMirror = autoMirror,
+        ).apply {
+            paths.forEach { data ->
+                addPath(
+                    pathData = PathParser().parsePathString(data).toNodes(),
+                    fill = null,
+                    stroke = SolidColor(Color.Black), // Tinted by Icon(); the color here is ignored.
+                    strokeLineWidth = 1.8f,
+                    strokeLineCap = StrokeCap.Round,
+                    strokeLineJoin = StrokeJoin.Round,
+                )
+            }
+        }.build()
+}

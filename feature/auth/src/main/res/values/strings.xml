@@ -1,0 +1,41 @@
+<resources>
+    <string name="label_name">Name</string>
+    <string name="label_email">Email</string>
+    <string name="label_password">Password</string>
+
+    <!-- Sign in -->
+    <string name="sign_in_title">Welcome back</string>
+    <string name="sign_in_subtitle">Sign in to pick up where you left off.</string>
+    <string name="sign_in_button">Sign in</string>
+    <string name="sign_in_footer_prompt">New to Recall?</string>
+    <string name="sign_in_footer_action">Create an account</string>
+
+    <!-- Sign up -->
+    <string name="sign_up_title">Create your account</string>
+    <string name="sign_up_subtitle">Your library stays private and is only used to answer your questions.</string>
+    <string name="sign_up_button">Create account</string>
+    <string name="sign_up_terms">I agree to the Terms and Privacy Policy.</string>
+    <string name="sign_up_footer_prompt">Already have an account?</string>
+    <string name="sign_up_footer_action">Sign in</string>
+    <string name="confirm_email_title">Check your inbox</string>
+    <string name="confirm_email_body">We sent a confirmation link to %1$s. Open it, then sign in.</string>
+    <string name="confirm_email_action">Go to sign in</string>
+    <string name="password_strength_too_short">Use at least 8 characters</string>
+    <string name="password_strength_weak">Weak — add a number and a symbol</string>
+    <string name="password_strength_good">Good — add a number or symbol to make it strong</string>
+    <string name="password_strength_strong">Strong password</string>
+
+    <!-- Validation -->
+    <string name="error_name_empty">Enter your name</string>
+    <string name="error_email_empty">Enter your email</string>
+    <string name="error_email_invalid">Enter a valid email address</string>
+    <string name="error_password_empty">Enter your password</string>
+    <string name="error_password_too_short">Use at least %1$d characters</string>
+    <string name="error_terms_required">Please accept the Terms to continue</string>
+
+    <!-- Auth errors (AuthError.toUiText) -->
+    <string name="error_invalid_credentials">Wrong email or password.</string>
+    <string name="error_email_taken">An account with this email already exists.</string>
+    <string name="error_weak_password">That password is too weak. Try a longer one.</string>
+    <string name="error_email_not_confirmed">Confirm your email first. Check your inbox for the link.</string>
+</resources>
