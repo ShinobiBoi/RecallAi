@@ -35,6 +35,7 @@ dependencies {
     implementation(projects.feature.auth)
     implementation(projects.feature.onboarding)
     implementation(projects.feature.profile)
+    implementation(projects.feature.library)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
@@ -45,6 +46,8 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
 
     testImplementation(projects.core.testing)
 

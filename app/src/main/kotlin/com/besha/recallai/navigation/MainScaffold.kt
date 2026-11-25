@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -29,6 +30,8 @@ import androidx.navigation.compose.rememberNavController
 import com.besha.recallai.R
 import com.besha.recallai.core.designsystem.components.EmptyPlaceholder
 import com.besha.recallai.core.designsystem.theme.RecallIcons
+import com.besha.recallai.feature.library.presentation.LibraryRoute
+import com.besha.recallai.feature.library.presentation.libraryGraph
 import com.besha.recallai.feature.profile.presentation.ProfileRoute
 import com.besha.recallai.feature.profile.presentation.profileGraph
 import kotlin.reflect.KClass
@@ -59,13 +62,7 @@ fun MainScaffold(modifier: Modifier = Modifier) {
         bottomBar = {
             RecallNavigationBar(
                 isSelected = { tab -> currentDestination?.hierarchy?.any { it.hasRoute(tab.routeClass) } == true },
-                onSelect = { tab ->
-                    navController.navigate(tab.route) {
-                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
+                onSelect = { tab -> navController.navigateToTab(tab) },
             )
         },
     ) { innerPadding ->
@@ -74,13 +71,10 @@ fun MainScaffold(modifier: Modifier = Modifier) {
             startDestination = LibraryRoute,
             modifier = Modifier.padding(innerPadding),
         ) {
-            composable<LibraryRoute> {
-                EmptyPlaceholder(
-                    icon = RecallIcons.Library,
-                    title = stringResource(R.string.library_placeholder_title),
-                    body = stringResource(R.string.library_placeholder_body),
-                )
-            }
+            libraryGraph(
+                onSearchClick = { navController.navigateToTab(TopLevelTab.Search) },
+                onProfileClick = { navController.navigateToTab(TopLevelTab.Profile) },
+            )
             composable<SearchRoute> {
                 EmptyPlaceholder(
                     icon = RecallIcons.Search,
@@ -97,6 +91,15 @@ fun MainScaffold(modifier: Modifier = Modifier) {
             }
             profileGraph()
         }
+    }
+}
+
+/** Bottom-tab navigation: one copy of each tab, its state saved and restored. */
+private fun NavHostController.navigateToTab(tab: TopLevelTab) {
+    navigate(tab.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }
 

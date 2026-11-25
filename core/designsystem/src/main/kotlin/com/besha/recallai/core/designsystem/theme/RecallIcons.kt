@@ -22,6 +22,14 @@ object RecallIcons {
         )
     }
 
+    val Plus: ImageVector by lazy {
+        strokeIcon("Plus", "M12 5v14M5 12h14")
+    }
+
+    val Upload: ImageVector by lazy {
+        strokeIcon("Upload", "M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3")
+    }
+
     val ChevronRight: ImageVector by lazy {
         strokeIcon("ChevronRight", "M9 5l7 7-7 7", autoMirror = true)
     }

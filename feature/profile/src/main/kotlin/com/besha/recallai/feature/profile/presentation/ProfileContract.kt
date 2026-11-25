@@ -1,7 +1,7 @@
 package com.besha.recallai.feature.profile.presentation
 
 import com.besha.recallai.core.designsystem.util.UiText
-import java.text.BreakIterator
+import com.besha.recallai.core.designsystem.util.initialGrapheme
 
 internal data class ProfileState(
     val name: String? = null,
@@ -14,12 +14,7 @@ internal data class ProfileState(
      * Taken as a whole grapheme so an emoji or accented letter is never cut in half.
      */
     val initial: String
-        get() {
-            val source = name?.trim()?.takeIf { it.isNotEmpty() } ?: email.trim()
-            if (source.isEmpty()) return ""
-            val graphemes = BreakIterator.getCharacterInstance().apply { setText(source) }
-            return source.substring(0, graphemes.next()).uppercase()
-        }
+        get() = (name?.trim()?.takeIf { it.isNotEmpty() } ?: email).initialGrapheme()
 }
 
 internal sealed interface ProfileAction {

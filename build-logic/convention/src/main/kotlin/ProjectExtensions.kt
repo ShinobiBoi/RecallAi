@@ -36,7 +36,10 @@ internal fun Project.configureAndroidApplication(extension: ApplicationExtension
     compileOptions {
         sourceCompatibility = RecallSdk.JAVA
         targetCompatibility = RecallSdk.JAVA
+        // java.time on minSdk 24 (timestamps, "Yesterday" / weekday labels).
+        isCoreLibraryDesugaringEnabled = true
     }
+    dependencies { add("coreLibraryDesugaring", libs.lib("desugar-jdk-libs")) }
 }
 
 internal fun Project.configureAndroidLibrary(extension: LibraryExtension) = extension.apply {
@@ -48,7 +51,10 @@ internal fun Project.configureAndroidLibrary(extension: LibraryExtension) = exte
     compileOptions {
         sourceCompatibility = RecallSdk.JAVA
         targetCompatibility = RecallSdk.JAVA
+        // java.time on minSdk 24 (timestamps, "Yesterday" / weekday labels).
+        isCoreLibraryDesugaringEnabled = true
     }
+    dependencies { add("coreLibraryDesugaring", libs.lib("desugar-jdk-libs")) }
 }
 
 /** JUnit5 + AssertK + Turbine + coroutines-test for every module's unit tests. */

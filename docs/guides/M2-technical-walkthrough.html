@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recall AI: M2 (Upload + Library), technical walkthrough</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm 16mm 14mm; }
+  :root {
+    --ink: #1c1b22; --muted: #5d5a68; --line: #dcd8e4; --accent: #4b3fb8;
+    --accent-soft: #eeebfb; --code-bg: #f6f5f9; --amber: #a25a00; --amber-soft: #fff3e0;
+    --green: #1f7a3d; --green-soft: #e7f5ec;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 24pt; margin: 0 0 4pt; color: var(--accent); letter-spacing: -0.3pt; }
+  h2 { font-size: 16pt; margin: 0 0 8pt; padding-bottom: 4pt; border-bottom: 2px solid var(--accent); color: var(--accent); }
+  h3 { font-size: 12.5pt; margin: 18pt 0 4pt; color: var(--ink); }
+  h4 { font-size: 10.5pt; margin: 10pt 0 2pt; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6pt; }
+  p { margin: 4pt 0 6pt; }
+  ul, ol { margin: 4pt 0 6pt; padding-left: 18pt; }
+  li { margin: 2pt 0; }
+  code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 9pt; background: var(--code-bg); padding: 0 2pt; border-radius: 2pt; }
+  pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.4pt; line-height: 1.38; background: var(--code-bg);
+        border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 4pt; padding: 7pt 9pt; margin: 5pt 0 8pt;
+        white-space: pre-wrap; word-break: break-word; page-break-inside: avoid; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .part { page-break-before: always; }
+  .cover { padding-top: 40mm; }
+  .cover .sub { font-size: 13pt; color: var(--muted); margin-bottom: 18pt; }
+  .meta { font-size: 9.5pt; color: var(--muted); }
+  .file { font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.6pt; color: var(--accent); background: var(--accent-soft);
+          display: inline-block; padding: 1pt 6pt; border-radius: 3pt; margin: 2pt 0 4pt; word-break: break-all; }
+  .step { border: 1px solid var(--line); border-radius: 6pt; padding: 8pt 11pt 6pt; margin: 10pt 0 12pt; }
+  .step > .num { display: inline-block; background: var(--accent); color: #fff; font-weight: 700; border-radius: 3pt; padding: 0 6pt; margin-right: 6pt; font-size: 9.5pt; }
+  .step > .title { font-weight: 700; font-size: 12pt; }
+  .why { background: var(--amber-soft); border-left: 3px solid var(--amber); padding: 5pt 9pt; margin: 6pt 0; border-radius: 0 4pt 4pt 0; font-size: 9.8pt; }
+  .note { background: var(--green-soft); border-left: 3px solid var(--green); padding: 5pt 9pt; margin: 6pt 0; border-radius: 0 4pt 4pt 0; font-size: 9.8pt; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9.3pt; page-break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 4pt 6pt; text-align: left; vertical-align: top; }
+  th { background: var(--accent-soft); color: var(--accent); }
+  .toc ol { columns: 1; }
+  .toc li { margin: 1pt 0; }
+  .diagram { font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.4pt; line-height: 1.35; white-space: pre; background: #fbfbfd;
+             border: 1px dashed var(--line); padding: 8pt 10pt; border-radius: 4pt; page-break-inside: avoid; margin: 6pt 0 10pt; }
+  .flowstep { display: grid; grid-template-columns: 26pt 1fr; gap: 0 8pt; margin: 8pt 0; page-break-inside: avoid; }
+  .flowstep .n { background: var(--accent); color: #fff; border-radius: 50%; width: 20pt; height: 20pt; text-align: center; line-height: 20pt; font-weight: 700; font-size: 9pt; }
+  .flowstep .body > p:first-child { margin-top: 1pt; }
+  .where { font-size: 9pt; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ============================== COVER ============================== -->
+<section class="cover">
+  <h1>Recall AI: Milestone 2</h1>
+  <div class="sub">Upload + Library: a technical walkthrough of the code and the runtime workflow</div>
+  <p class="meta">Branch <code>master</code>, on top of commit <code>e1f0cc6</code> (R1 multi-module). M2 changes are not committed yet. Written 2026-11-25.</p>
+
+  <div class="toc">
+    <h3>How to read this</h3>
+    <p><b>Part 1</b> covers each code file in the order it has to be created. Every file depends only on files that come before it, so you could rebuild M2 top to bottom. Each entry gives the file path, the module, why it exists, the important code, and what that code does.</p>
+    <p><b>Part 2</b> covers the runtime workflows step by step: opening the Library, uploading a PDF, retries and failures, pull-to-refresh, and sign-out. Each step points back to the exact function and file from Part 1.</p>
+
+    <h3>Contents</h3>
+    <ol>
+      <li>The big picture: modules and layers</li>
+      <li>Part 1: Code files in creation order
+        <ol>
+          <li>Supabase migration (server)</li>
+          <li>Build setup (Gradle)</li>
+          <li><code>core:model</code>: Document, DocumentStatus, StagedPdf</li>
+          <li><code>core:domain</code>: PdfImportError, PdfLimits, DocumentRepository</li>
+          <li><code>core:data</code> Room: DocumentEntity, DocumentDao, RecallDatabase</li>
+          <li><code>core:data</code>: DocumentDto and the mappers</li>
+          <li><code>core:data</code>: RefreshPlan (the merge rule)</li>
+          <li><code>core:data</code>: DocumentRemoteDataSource and Storage in SupabaseModule</li>
+          <li><code>core:data</code>: PdfFileStore</li>
+          <li><code>core:data</code>: UploadScheduler</li>
+          <li><code>core:data</code>: UploadDocumentWorker</li>
+          <li><code>core:data</code>: DocumentRepositoryImpl</li>
+          <li><code>core:data</code> DI: DatabaseModule, ClockModule, DataModule</li>
+          <li><code>:app</code>: RecallApplication and the manifest (WorkManager + Hilt)</li>
+          <li>Use cases (<code>feature:library</code> and <code>feature:profile</code>)</li>
+          <li><code>core:designsystem</code>: badge, progress bar, skeleton, initial</li>
+          <li><code>feature:library</code> presentation: Contract, ViewModel, Root/Screen, rows, sheet, nav graph</li>
+          <li><code>:app</code> wiring: MainScaffold</li>
+          <li>Tests and the fake repository</li>
+        </ol>
+      </li>
+      <li>Part 2: Workflows
+        <ol>
+          <li>Workflow A: opening the Library (watch + first refresh)</li>
+          <li>Workflow B: uploading a PDF, end to end</li>
+          <li>Workflow C: when the upload fails (retry, then failed)</li>
+          <li>Workflow D: pull-to-refresh and the merge rule</li>
+          <li>Workflow E: sign-out</li>
+          <li>Workflow F: how an error becomes a message on screen</li>
+        </ol>
+      </li>
+      <li>Cheat sheet: which method reads what, and when</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============================== BIG PICTURE ============================== -->
+<section class="part">
+  <h2>The big picture: modules and layers</h2>
+  <p>M2 follows the project's rule: <b>UI split by feature, data split by layer</b>. Dependencies only point "inward", toward <code>core:domain</code> and <code>core:model</code>:</p>
+<div class="diagram">                 ┌──────────────────────────────┐
+                 │            :app              │  RecallApplication, MainScaffold
+                 │ (wires everything together)  │  (Hilt root, WorkManager config, tabs)
+                 └──────┬───────────────┬───────┘
+                        │               │
+          ┌─────────────▼───┐     ┌─────▼──────────────────────────┐
+          │ :feature:library│     │ :core:data                     │
+          │  ViewModel,     │     │  DocumentRepositoryImpl, Room, │
+          │  Screen, use    │     │  Supabase data source, file    │
+          │  cases          │     │  store, WorkManager worker     │
+          └───────┬─────────┘     └───────┬────────────────────────┘
+                  │  depends on           │  implements
+                  ▼                       ▼
+          ┌──────────────────────────────────────────────────┐
+          │ :core:domain   DocumentRepository (interface)    │ ← pure Kotlin
+          │                PdfImportError, PdfLimits         │
+          └────────────────────────┬─────────────────────────┘
+                                   ▼
+          ┌──────────────────────────────────────────────────┐
+          │ :core:model    Document, DocumentStatus, StagedPdf│
+          └──────────────────────────────────────────────────┘
+   :core:designsystem → shared UI pieces (badge, progress bar, skeleton)
+   :core:testing      → FakeDocumentRepository for tests</div>
+
+  <h3>The data rule M2 is built around</h3>
+  <ul>
+    <li><b>Supabase is the source of truth.</b> It holds the <code>documents</code> table and the PDF files in the <code>pdfs</code> bucket.</li>
+    <li><b>Room is the cache.</b> The screen <i>only</i> watches Room. It never reads Supabase directly.</li>
+    <li>Every time something changes on Supabase (refresh, or a step of the upload), the code writes the change into Room. Room then tells the screen.</li>
+    <li>The upload itself runs in the background in <b>WorkManager</b>, so it survives leaving the screen, losing the network, or the app being killed.</li>
+  </ul>
+
+  <h3>The call chain (the same in every feature)</h3>
+<div class="diagram">LibraryScreen ──action──► LibraryViewModel ──► UseCase ──► DocumentRepository (interface, core:domain)
+      ▲                         │                                   ▲
+      └──────── state ◄─────────┘                                   │ @Binds (Hilt)
+                                                        DocumentRepositoryImpl (core:data)
+                                                          ├── DocumentDao         (Room)
+                                                          ├── DocumentRemoteDataSource (Supabase)
+                                                          ├── PdfFileStore        (files on the phone)
+                                                          └── UploadScheduler ──► UploadDocumentWorker</div>
+</section>
+
+<!-- ============================== PART 1 ============================== -->
+<section class="part">
+  <h2>Part 1: Code files in creation order</h2>
+  <p>Why this order? Each layer can only use what already exists below it. The server schema comes first, because the app's DTOs must match its column names. Then come the pure models, then the interfaces, then the implementations, then DI, then the use cases, and the UI comes last.</p>
+
+  <!-- 1.1 -->
+  <div class="step">
+    <span class="num">1.1</span><span class="title">Supabase migration: the table, the bucket, and RLS</span><br>
+    <span class="file">supabase/migrations/20261124000000_documents.sql</span> <span class="where">(server, applied through the Supabase MCP as migration "documents")</span>
+    <div class="why"><b>Why first:</b> every Kotlin class that talks to the server (<code>DocumentDto</code>, <code>DocumentRemoteDataSource</code>, the worker) uses these column names, status strings and the bucket name.</div>
+<pre><code>create table public.documents (
+    id           uuid primary key,                       -- generated by the app
+    user_id      uuid not null default auth.uid() references auth.users (id) on delete cascade,
+    title        text not null,
+    file_name    text not null,
+    storage_path text not null,
+    size_bytes   bigint not null check (size_bytes &gt;= 0),
+    page_count   integer check (page_count &gt;= 0),
+    status       text not null default 'uploading'
+                 check (status in ('uploading','extracting','embedding','summarizing','ready','failed')),
+    progress     smallint not null default 0 check (progress between 0 and 100),
+    error        text,
+    summary      jsonb,
+    created_at   timestamptz not null default now(),
+    updated_at   timestamptz not null default now()
+);</code></pre>
+    <ul>
+      <li><code>id</code> is generated <b>by the app</b> (a UUID). That way the phone can create the Room row and the file name before the server knows anything, and a retried insert hits the same id.</li>
+      <li><code>status</code> is a text column with a <code>check</code> limited to the 6 pipeline stages. The Kotlin enum <code>DocumentStatus</code> mirrors it exactly.</li>
+      <li>The <code>set_updated_at()</code> trigger keeps <code>updated_at</code> correct. It has <code>set search_path = ''</code> for security.</li>
+    </ul>
+<pre><code>alter table public.documents enable row level security;
+create policy "documents_select_own" on public.documents
+    for select to authenticated using (user_id = (select auth.uid()));
+-- + insert / update / delete policies with the same rule
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('pdfs', 'pdfs', false, 20971520, array['application/pdf']);
+
+create policy "pdfs_insert_own" on storage.objects for insert to authenticated
+    with check (bucket_id = 'pdfs' and (storage.foldername(name))[1] = (select auth.uid())::text);
+-- + select / update / delete policies with the same rule</code></pre>
+    <ul>
+      <li><b>RLS</b> (row level security): each user can only see and change rows where <code>user_id</code> is their own id. The app never filters by user itself, because the database enforces it.</li>
+      <li><b>Bucket <code>pdfs</code></b> is private, limited to 20 MB (20971520 bytes) and to PDFs only. Files live at <code>{user_id}/{document_id}.pdf</code>. The storage policies check that the <i>first folder</i> of the path equals the caller's id. That's why the app builds <code>storagePath = "$userId/${id}.pdf"</code>.</li>
+    </ul>
+  </div>
+
+  <!-- 1.2 -->
+  <div class="step">
+    <span class="num">1.2</span><span class="title">Build setup: libraries and desugaring</span><br>
+    <span class="file">gradle/libs.versions.toml</span> <span class="file">build-logic/convention/src/main/kotlin/ProjectExtensions.kt</span> <span class="file">core/data/build.gradle.kts</span> <span class="file">settings.gradle.kts</span> <span class="file">app/build.gradle.kts</span>
+    <div class="why"><b>Why now:</b> nothing in later steps compiles until Room, WorkManager, hilt-work and supabase Storage are on the classpath.</div>
+<pre><code># libs.versions.toml (added)
+room = "2.8.5"
+work = "2.11.2"
+desugarJdkLibs = "2.1.5"
+androidx-room-runtime / room-ktx / room-compiler
+androidx-work-runtime-ktx, androidx-hilt-work, androidx-hilt-compiler
+desugar-jdk-libs, supabase-storage (storage-kt)</code></pre>
+<pre><code>// ProjectExtensions.kt: both the app and library conventions
+compileOptions {
+    ...
+    // java.time on minSdk 24 (timestamps, "Yesterday" / weekday labels).
+    isCoreLibraryDesugaringEnabled = true
+}
+dependencies { add("coreLibraryDesugaring", libs.lib("desugar-jdk-libs")) }</code></pre>
+<pre><code>// core/data/build.gradle.kts (added)
+alias(libs.plugins.kotlin.serialization)        // @Serializable DTOs
+implementation(libs.supabase.storage)           // file upload
+implementation(libs.androidx.room.runtime); implementation(libs.androidx.room.ktx); ksp(libs.androidx.room.compiler)
+implementation(libs.androidx.work.runtime.ktx); implementation(libs.androidx.hilt.work); ksp(libs.androidx.hilt.compiler)
+testImplementation(projects.core.testing)
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }   // exports schemas/…/1.json</code></pre>
+    <ul>
+      <li><b>Desugaring</b> lets code use <code>java.time</code> (<code>OffsetDateTime</code>, <code>Clock</code>, <code>LocalDate</code>) on Android 7 (minSdk 24). It's in the convention plugin so every module gets it automatically.</li>
+      <li><code>settings.gradle.kts</code> adds <code>":feature:library"</code>. <code>app/build.gradle.kts</code> adds that module plus <code>work-runtime-ktx</code> and <code>hilt-work</code>, because the Application class configures WorkManager.</li>
+    </ul>
+  </div>
+
+  <!-- 1.3 -->
+  <div class="step">
+    <span class="num">1.3</span><span class="title">core:model: the shared data shapes</span><br>
+    <span class="file">core/model/src/main/kotlin/com/besha/recallai/core/model/Document.kt</span>
+    <div class="why"><b>Why here:</b> every other layer (domain, data, UI, tests) talks in these types. It's pure Kotlin, with no Android and no Supabase.</div>
+<pre><code>data class Document(
+    val id: String, val title: String, val fileName: String, val sizeBytes: Long,
+    val pageCount: Int?, val status: DocumentStatus,
+    val progress: Int,              // 0–100 for the current stage
+    val createdAtMillis: Long,
+)
+
+enum class DocumentStatus {
+    UPLOADING, EXTRACTING, EMBEDDING, SUMMARIZING, READY, FAILED;
+    val isInProgress: Boolean get() = this != READY &amp;&amp; this != FAILED
+}
+
+/** A picked PDF copied into app storage and inspected, but not uploaded yet. */
+data class StagedPdf(val id: String, val fileName: String, val sizeBytes: Long, val pageCount: Int)</code></pre>
+    <ul>
+      <li><code>Document</code> is what the app "means" by a document. It has no <code>userId</code>, no <code>storagePath</code> and no <code>isLocalOnly</code>, because those are storage details that belong in the data layer.</li>
+      <li><code>isInProgress</code> lets the UI decide whether to show a progress bar.</li>
+      <li><code>StagedPdf</code> is the in-between state: the file has been copied to the phone and checked, but it isn't in the library yet.</li>
+    </ul>
+  </div>
+
+  <!-- 1.4 -->
+  <div class="step">
+    <span class="num">1.4</span><span class="title">core:domain: errors, limits and the repository contract</span><br>
+    <span class="file">core/domain/.../util/PdfImportError.kt</span> <span class="file">core/domain/.../util/PdfLimits.kt</span> <span class="file">core/domain/.../repository/DocumentRepository.kt</span>
+    <div class="why"><b>Why here:</b> the use cases (later) depend only on this interface, and the data layer (later) implements it. Defining it first fixes the contract both sides must meet.</div>
+<pre><code>enum class PdfImportError : Error { NOT_A_PDF, UNREADABLE, NO_PAGES, TOO_LARGE, TOO_MANY_PAGES, DISK_FULL }
+
+object PdfLimits {
+    const val MAX_BYTES: Long = 20L * 1024 * 1024   // same as the bucket's file_size_limit
+    const val MAX_PAGES: Int = 300
+}</code></pre>
+<pre><code>interface DocumentRepository {
+    fun observeDocuments(): Flow&lt;List&lt;Document&gt;&gt;                              // watch (Room)
+    suspend fun refresh(): EmptyResult&lt;DataError.Network&gt;                     // Supabase → Room
+    suspend fun stagePdf(uri: String, maxBytes: Long): Result&lt;StagedPdf, PdfImportError&gt;
+    suspend fun startUpload(staged: StagedPdf): EmptyResult&lt;DataError.Local&gt;   // Room row + enqueue
+    suspend fun discardStaged(staged: StagedPdf)
+    suspend fun clearLocalData()                                              // sign-out
+}</code></pre>
+    <ul>
+      <li><code>PdfImportError</code> implements the project's <code>Error</code> marker, so it can be used in <code>Result&lt;D, E : Error&gt;</code>.</li>
+      <li>Every function returns a <b>typed</b> result. The ViewModel later converts each error into a translated string (<code>UiText</code>). It never shows a raw exception.</li>
+      <li>The <code>uri</code> is a <code>String</code>, not <code>android.net.Uri</code>, because <code>core:domain</code> must stay pure Kotlin.</li>
+    </ul>
+  </div>
+
+  <!-- 1.5 -->
+  <div class="step">
+    <span class="num">1.5</span><span class="title">core:data, Room: the local cache</span><br>
+    <span class="file">core/data/.../database/DocumentEntity.kt</span> <span class="file">core/data/.../database/DocumentDao.kt</span> <span class="file">core/data/.../database/RecallDatabase.kt</span>
+    <div class="why"><b>Why here:</b> the repository and the worker both read and write this table. It's the single thing the UI watches.</div>
+<pre><code>@Entity(tableName = "documents", indices = [Index(value = ["userId", "createdAtMillis"])])
+internal data class DocumentEntity(
+    @PrimaryKey val id: String,
+    val userId: String, val title: String, val fileName: String, val storagePath: String,
+    val sizeBytes: Long, val pageCount: Int?,
+    val status: String,          // the server's lower-case string, e.g. "uploading"
+    val progress: Int, val error: String?, val createdAtMillis: Long,
+    /** True until the upload worker has created the server row; refresh never deletes these. */
+    val isLocalOnly: Boolean,
+)</code></pre>
+    <ul>
+      <li><code>userId</code> is stored so one phone can switch accounts without showing the previous account's rows.</li>
+      <li><code>isLocalOnly</code> is the key flag of M2. It means "this row exists only on this phone so far", and it protects a brand-new upload from being deleted by a refresh.</li>
+    </ul>
+<pre><code>@Dao internal interface DocumentDao {
+    @Query("SELECT * FROM documents WHERE userId = :userId ORDER BY createdAtMillis DESC")
+    fun observeForUser(userId: String): Flow&lt;List&lt;DocumentEntity&gt;&gt;      // ← the screen's source
+
+    @Query("SELECT * FROM documents WHERE userId = :userId")
+    suspend fun getAllForUser(userId: String): List&lt;DocumentEntity&gt;      // used only by replaceFromServer
+
+    @Query("SELECT * FROM documents WHERE id = :id") suspend fun getById(id: String): DocumentEntity?
+    @Upsert suspend fun upsert(entity: DocumentEntity)
+    @Upsert suspend fun upsertAll(entities: List&lt;DocumentEntity&gt;)
+    @Query("UPDATE documents SET progress = :progress WHERE id = :id") suspend fun updateProgress(...)
+    @Query("UPDATE documents SET status = :status, progress = :progress, error = :error WHERE id = :id")
+    suspend fun updateStatus(...)
+    @Query("UPDATE documents SET isLocalOnly = 0 WHERE id = :id") suspend fun markOnServer(id: String)
+    @Query("DELETE FROM documents WHERE id IN (:ids)") suspend fun deleteByIds(ids: List&lt;String&gt;)
+    @Query("DELETE FROM documents") suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceFromServer(userId: String, server: List&lt;DocumentEntity&gt;) {
+        val plan = planRefresh(local = getAllForUser(userId), server = server)
+        if (plan.deleteIds.isNotEmpty()) deleteByIds(plan.deleteIds)
+        if (plan.upserts.isNotEmpty()) upsertAll(plan.upserts)
+    }
+}</code></pre>
+    <ul>
+      <li><code>observeForUser</code> returns a <b>Flow</b>. Room re-runs the query and emits a new list every time anything in the table changes. That's how the screen updates live.</li>
+      <li><code>replaceFromServer</code> is a <code>@Transaction</code>, so the read, the delete and the write happen atomically. The worker can't write progress in the middle of it.</li>
+      <li><code>RecallDatabase</code> is <code>@Database(entities = [DocumentEntity::class], version = 1, exportSchema = true)</code>. The schema JSON is saved to <code>core/data/schemas/</code>.</li>
+    </ul>
+  </div>
+
+  <!-- 1.6 -->
+  <div class="step">
+    <span class="num">1.6</span><span class="title">core:data: DTOs and the mappers between the three shapes</span><br>
+    <span class="file">core/data/.../document/DocumentDto.kt</span> <span class="file">core/data/.../document/DocumentMappers.kt</span>
+    <div class="why"><b>Why here:</b> there are three shapes of the same document: the <b>DTO</b> (server JSON), the <b>Entity</b> (Room row) and the <b>Document</b> (model). The data source, repository and worker need converters between them.</div>
+<pre><code>@Serializable internal data class DocumentDto(          // what Postgrest returns
+    val id: String,
+    @SerialName("user_id") val userId: String,
+    val title: String,
+    @SerialName("file_name") val fileName: String,
+    @SerialName("storage_path") val storagePath: String,
+    @SerialName("size_bytes") val sizeBytes: Long,
+    @SerialName("page_count") val pageCount: Int? = null,
+    val status: String, val progress: Int = 0, val error: String? = null,
+    @SerialName("created_at") val createdAt: String,
+)
+@Serializable internal data class DocumentInsertDto(...)  // only the columns the app sets on insert</code></pre>
+<pre><code>internal val DocumentStatus.wireName: String get() = name.lowercase()          // UPLOADING → "uploading"
+
+internal fun String.toDocumentStatus(): DocumentStatus =                      // unknown → FAILED
+    DocumentStatus.entries.firstOrNull { it.wireName == trim().lowercase() } ?: DocumentStatus.FAILED
+
+internal fun parseTimestampMillis(value: String): Long =                       // bad date → 0
+    runCatching { OffsetDateTime.parse(value).toInstant().toEpochMilli() }.getOrDefault(0L)
+
+internal fun titleFromFileName(fileName: String, fallback: String = "Untitled"): String  // "Lecture 3.PDF" → "Lecture 3"
+
+internal fun DocumentDto.toEntity(): DocumentEntity      // server → Room   (isLocalOnly = false, progress clamped)
+internal fun DocumentEntity.toInsertDto(): DocumentInsertDto  // Room → server insert (status "uploading")
+internal fun DocumentEntity.toDocument(): Document       // Room → model for the UI</code></pre>
+    <ul>
+      <li><code>@SerialName</code> maps Kotlin camelCase to Postgres snake_case.</li>
+      <li>Every mapper is defensive: an unknown status from a future server version, or a malformed timestamp, can't crash the app.</li>
+    </ul>
+  </div>
+
+  <!-- 1.7 -->
+  <div class="step">
+    <span class="num">1.7</span><span class="title">core:data: RefreshPlan, the merge rule</span><br>
+    <span class="file">core/data/.../document/RefreshPlan.kt</span>
+    <div class="why"><b>Why separate:</b> it's pure logic (lists in, a plan out), so it can be unit-tested without Room. <code>DocumentDao.replaceFromServer</code> (1.5) calls it.</div>
+<pre><code>internal data class RefreshPlan(val upserts: List&lt;DocumentEntity&gt;, val deleteIds: List&lt;String&gt;)
+
+internal fun planRefresh(local: List&lt;DocumentEntity&gt;, server: List&lt;DocumentEntity&gt;): RefreshPlan {
+    val uploading = DocumentStatus.UPLOADING.wireName
+    val serverIds = server.mapTo(HashSet()) { it.id }
+    val localById = local.associateBy { it.id }
+
+    val deleteIds = local.filter { it.id !in serverIds &amp;&amp; !it.isLocalOnly }.map { it.id }
+    val upserts = server.map { row -&gt;
+        val mine = localById[row.id]
+        if (mine != null &amp;&amp; row.status == uploading) {
+            row.copy(status = mine.status, progress = mine.progress, error = mine.error)
+        } else row
+    }
+    return RefreshPlan(upserts = upserts, deleteIds = deleteIds)
+}</code></pre>
+    <p>The rule in plain words:</p>
+    <ol>
+      <li><b>The server wins</b>: every server row is written into Room.</li>
+      <li>A local row that the server doesn't have is <b>deleted</b> (for example, deleted on another device), <b>unless</b> it's <code>isLocalOnly</code>, meaning an upload this phone hasn't sent yet.</li>
+      <li>While the server still says <code>uploading</code>, this phone's <b>local status, progress and error are kept</b>. Only this phone knows how far the upload got, or that it gave up. Once the server moves past <code>uploading</code>, the server wins completely.</li>
+    </ol>
+  </div>
+
+  <!-- 1.8 -->
+  <div class="step">
+    <span class="num">1.8</span><span class="title">core:data: DocumentRemoteDataSource (everything that talks to Supabase)</span><br>
+    <span class="file">core/data/.../document/DocumentRemoteDataSource.kt</span> <span class="file">core/data/.../supabase/SupabaseModule.kt</span>
+    <div class="why"><b>Why here:</b> the repository (refresh) and the worker (upload) both need it. It needs the DTOs from 1.6, and <code>install(Storage)</code> added to the Supabase client.</div>
+<pre><code>// SupabaseModule.kt
+createSupabaseClient(...) { install(Auth); install(Postgrest); install(Storage) }   // Storage is new in M2</code></pre>
+<pre><code>internal class DocumentRemoteDataSource @Inject constructor(private val client: SupabaseClient) {
+
+    /** The signed-in user's id, or null when signed out. */
+    val userId: Flow&lt;String?&gt; = client.auth.sessionStatus.map { status -&gt;
+        when (status) {
+            is SessionStatus.Authenticated -&gt; status.session.user?.id ?: currentUserId()
+            is SessionStatus.RefreshFailure -&gt; currentUserId()     // keep the id while offline
+            else -&gt; null
+        }
+    }.distinctUntilChanged()
+
+    fun currentUserId(): String? = client.auth.currentUserOrNull()?.id ?: client.auth.currentSessionOrNull()?.user?.id
+
+    suspend fun fetchDocuments() = safeSupabaseCall {                 // one read of all rows
+        client.from("documents").select { order(column = "created_at", order = Order.DESCENDING) }
+            .decodeList&lt;DocumentDto&gt;()
+    }
+    suspend fun fetchDocument(id: String) = safeSupabaseCall {        // one row
+        client.from("documents").select { filter { eq("id", id) } }.decodeSingleOrNull&lt;DocumentDto&gt;()
+    }
+    suspend fun insertDocument(dto: DocumentInsertDto) = safeSupabaseCall {
+        client.from("documents").upsert(dto) { onConflict = "id"; ignoreDuplicates = true }   // safe to retry
+    }.asEmptyResult()
+    suspend fun updateStatus(id: String, status: String, progress: Int, error: String?) = safeSupabaseCall {
+        client.from("documents").update({ set("status", status); set("progress", progress); set("error", error) }) {
+            filter { eq("id", id) }
+        }
+    }.asEmptyResult()
+    suspend fun uploadPdf(storagePath: String, bytes: ByteArray, onProgress: suspend (Int) -&gt; Unit) = safeSupabaseCall {
+        client.storage.from("pdfs").uploadAsFlow(storagePath, bytes) {
+            upsert = true; contentType = ContentType.Application.Pdf
+        }.collect { status -&gt;
+            if (status is UploadStatus.Progress &amp;&amp; status.contentLength &gt; 0)
+                onProgress((status.totalBytesSend * 100 / status.contentLength).toInt().coerceIn(0, 100))
+        }
+    }.asEmptyResult()
+}</code></pre>
+    <ul>
+      <li><code>userId</code> watches <b>who is signed in</b>, not documents. The repository uses it to pick whose Room rows to show.</li>
+      <li>Every call is wrapped in <code>safeSupabaseCall</code> (from R1), which turns exceptions into <code>DataError.Network</code> values.</li>
+      <li><code>insertDocument</code> uses "upsert + ignoreDuplicates", so if the worker is retried after the row was already created, nothing breaks.</li>
+      <li><code>uploadAsFlow</code> is an <b>extension function</b> and needs <code>import io.github.jan.supabase.storage.uploadAsFlow</code>. It emits progress events, which become 0–100.</li>
+    </ul>
+  </div>
+
+  <!-- 1.9 -->
+  <div class="step">
+    <span class="num">1.9</span><span class="title">core:data: PdfFileStore (copying and checking the picked file)</span><br>
+    <span class="file">core/data/.../document/PdfFileStore.kt</span>
+    <div class="why"><b>Why it exists:</b> the system picker gives a <code>content://</code> URI whose read permission can disappear after the app is killed. So the file is <b>copied into the app's own storage first</b>, and the worker uploads that copy later.</div>
+<pre><code>internal class PdfFileStore @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    @param:Dispatcher(AppDispatchers.IO) private val ioDispatcher: CoroutineDispatcher,
+) {
+    fun file(id: String): File = File(directory, "$id.pdf")             // filesDir/pdfs/{id}.pdf
+
+    suspend fun stage(uriString: String, maxBytes: Long): Result&lt;StagedPdf, PdfImportError&gt; =
+        withContext(ioDispatcher) {
+            val (displayName, declaredSize) = queryNameAndSize(uri)        // ① name + size from the picker
+            if (declaredSize != null &amp;&amp; declaredSize &gt; maxBytes) return@withContext Result.Error(TOO_LARGE)
+            val id = UUID.randomUUID().toString()                          // ② the document id is born here
+            val copied = ... input.use { copyPdf(it, target, maxBytes) }   // ③ check "%PDF-" + copy ≤ maxBytes
+            val pageCount = PdfRenderer(fd).pageCount                      // ④ count pages (error → UNREADABLE)
+            Result.Success(StagedPdf(id, fileName, size, pageCount))
+        }                                                                  // any failure deletes the partial file
+    suspend fun readBytes(id: String): ByteArray?    // the worker reads the copy
+    suspend fun delete(id: String); suspend fun deleteAll()
+}</code></pre>
+    <ul>
+      <li>Runs on the IO dispatcher, because file and disk work must not block the main thread.</li>
+      <li><b>Magic bytes</b>: a real PDF starts with <code>%PDF-</code>. Checking this catches renamed non-PDF files, giving <code>NOT_A_PDF</code>.</li>
+      <li>The copy reads in 64 KB chunks and <b>stops as soon as it passes 20 MB</b>, even if the picker didn't report a size.</li>
+      <li><code>PdfRenderer</code> (Android built-in) opens the file. A corrupt or password-protected PDF throws, giving <code>UNREADABLE</code>.</li>
+      <li>A "disk full" IO error (<code>ENOSPC</code>) gives <code>DISK_FULL</code>.</li>
+    </ul>
+  </div>
+
+  <!-- 1.10 -->
+  <div class="step">
+    <span class="num">1.10</span><span class="title">core:data: UploadScheduler (queuing the background job)</span><br>
+    <span class="file">core/data/.../document/upload/UploadScheduler.kt</span>
+<pre><code>fun enqueue(documentId: String) {
+    val request = OneTimeWorkRequestBuilder&lt;UploadDocumentWorker&gt;()
+        .setInputData(workDataOf(UploadDocumentWorker.KEY_DOCUMENT_ID to documentId))
+        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
+        .addTag("document-upload")
+        .build()
+    workManager.enqueueUniqueWork("document-upload-$documentId", ExistingWorkPolicy.KEEP, request)
+}
+fun cancelAll() { workManager.cancelAllWorkByTag("document-upload") }</code></pre>
+    <ul>
+      <li><b>CONNECTED</b>: the job waits until the phone has internet. If you upload offline, it starts by itself later.</li>
+      <li><b>EXPONENTIAL backoff from 15 s</b>: after a failure the job waits 15 s, then 30 s, then 60 s, and so on.</li>
+      <li><b>Unique work + KEEP</b>: the same document can never be queued twice.</li>
+      <li>The <b>tag</b> lets sign-out cancel every upload at once.</li>
+    </ul>
+  </div>
+
+  <!-- 1.11 -->
+  <div class="step">
+    <span class="num">1.11</span><span class="title">core:data: UploadDocumentWorker (the upload itself)</span><br>
+    <span class="file">core/data/.../document/upload/UploadDocumentWorker.kt</span>
+    <div class="why"><b>Why after 1.5–1.9:</b> it uses the DAO, the remote data source and the file store together.</div>
+<pre><code>@HiltWorker
+internal class UploadDocumentWorker @AssistedInject constructor(
+    @Assisted context: Context, @Assisted params: WorkerParameters,
+    private val dao: DocumentDao, private val remote: DocumentRemoteDataSource, private val files: PdfFileStore,
+) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result {
+        val id = inputData.getString(KEY_DOCUMENT_ID) ?: return Result.failure()
+        val document = dao.getById(id) ?: return Result.failure()                  // ① gone (signed out)?
+        if (document.status != "uploading") return Result.success()               //    already done?
+        val bytes = files.readBytes(id) ?: return fail(document, "file_missing")   // ② local copy
+
+        remote.insertDocument(document.toInsertDto()).orElse { return handle(document, it) }   // ③ server row
+        dao.markOnServer(id)                                                                    //    isLocalOnly = false
+
+        var lastWritten = -PROGRESS_STEP
+        remote.uploadPdf(document.storagePath, bytes) { percent -&gt;                              // ④ file + progress
+            if (percent &gt;= lastWritten + PROGRESS_STEP || percent == 100) {
+                lastWritten = percent; dao.updateProgress(id, percent)                          //    every 5 %
+            }
+        }.orElse { return handle(document, it) }
+
+        remote.updateStatus(id, "extracting", progress = 0, error = null).orElse { return handle(document, it) }  // ⑤
+        dao.updateStatus(id, "extracting", progress = 0, error = null)
+
+        val fresh = remote.fetchDocument(id)                                                    // ⑥ server created_at
+        if (fresh is AppResult.Success) fresh.data?.let { dao.upsert(it.toEntity()) }
+        return Result.success()
+    }
+
+    private suspend fun handle(document: DocumentEntity, error: DataError.Network): Result =
+        if (error in RETRYABLE &amp;&amp; runAttemptCount + 1 &lt; MAX_ATTEMPTS) Result.retry()   // MAX_ATTEMPTS = 5
+        else fail(document, "upload_failed")
+
+    private suspend fun fail(document: DocumentEntity, code: String): Result {
+        dao.updateStatus(document.id, "failed", progress = 0, error = code)           // Room first
+        remote.updateStatus(document.id, "failed", progress = 0, error = code)        // server, best effort
+        return Result.failure()
+    }
+}</code></pre>
+    <ul>
+      <li><code>@HiltWorker</code> + <code>@AssistedInject</code>: WorkManager supplies <code>context</code>/<code>params</code>, and Hilt supplies the DAO, the data source and the file store.</li>
+      <li>The <b>order</b> matters. The server row goes in before the file, so the file is never orphaned. Every step writes to Room after it succeeds on the server, and that's what makes the screen update.</li>
+      <li>Progress is written to Room only <b>every 5 %</b>, so the database isn't flooded with writes.</li>
+      <li><code>orElse</code> is a small local helper: on error it runs the given lambda, which <code>return</code>s from <code>doWork</code>.</li>
+      <li>M2 stops at <code>extracting</code>. M3 continues the pipeline from that status on the server.</li>
+    </ul>
+  </div>
+
+  <!-- 1.12 -->
+  <div class="step">
+    <span class="num">1.12</span><span class="title">core:data: DocumentRepositoryImpl (puts it all together)</span><br>
+    <span class="file">core/data/.../document/DocumentRepositoryImpl.kt</span>
+<pre><code>internal class DocumentRepositoryImpl @Inject constructor(
+    private val dao: DocumentDao, private val remote: DocumentRemoteDataSource,
+    private val files: PdfFileStore, private val uploadScheduler: UploadScheduler,
+) : DocumentRepository {
+
+    override fun observeDocuments(): Flow&lt;List&lt;Document&gt;&gt; = remote.userId.flatMapLatest { userId -&gt;
+        if (userId == null) flowOf(emptyList())
+        else dao.observeForUser(userId).map { rows -&gt; rows.map { it.toDocument() } }
+    }
+
+    override suspend fun refresh(): EmptyResult&lt;DataError.Network&gt; {
+        val userId = remote.currentUserId() ?: return Result.Error(DataError.Network.UNAUTHORIZED)
+        return when (val result = remote.fetchDocuments()) {
+            is Result.Error -&gt; result
+            is Result.Success -&gt; { dao.replaceFromServer(userId, result.data.map { it.toEntity() }); Result.Success(Unit) }
+        }
+    }
+
+    override suspend fun stagePdf(uri: String, maxBytes: Long) = files.stage(uri, maxBytes)
+
+    override suspend fun startUpload(staged: StagedPdf): EmptyResult&lt;DataError.Local&gt; {
+        val userId = remote.currentUserId() ?: return Result.Error(DataError.Local.UNKNOWN)
+        val entity = DocumentEntity(
+            id = staged.id, userId = userId, title = titleFromFileName(staged.fileName),
+            fileName = staged.fileName, storagePath = "$userId/${staged.id}.pdf",
+            sizeBytes = staged.sizeBytes, pageCount = staged.pageCount,
+            status = "uploading", progress = 0, error = null,
+            createdAtMillis = System.currentTimeMillis(), isLocalOnly = true,
+        )
+        try { dao.upsert(entity) }
+        catch (e: CancellationException) { throw e }
+        catch (e: SQLiteFullException) { return Result.Error(DataError.Local.DISK_FULL) }
+        catch (e: Exception) { return Result.Error(DataError.Local.UNKNOWN) }
+        uploadScheduler.enqueue(staged.id)
+        return Result.Success(Unit)
+    }
+
+    override suspend fun discardStaged(staged: StagedPdf) { files.delete(staged.id) }
+    override suspend fun clearLocalData() { uploadScheduler.cancelAll(); dao.deleteAll(); files.deleteAll() }
+}</code></pre>
+    <ul>
+      <li><code>flatMapLatest</code>: when the signed-in user changes, it stops watching the old user's rows and starts watching the new user's.</li>
+      <li><code>startUpload</code> <b>writes to Room first</b> (<code>isLocalOnly = true</code>) and <b>then</b> enqueues the worker. The document appears on screen immediately, even offline.</li>
+      <li><code>CancellationException</code> is re-thrown so coroutine cancellation still works.</li>
+    </ul>
+  </div>
+
+  <!-- 1.13 -->
+  <div class="step">
+    <span class="num">1.13</span><span class="title">core:data DI: telling Hilt how to build everything</span><br>
+    <span class="file">core/data/.../di/DatabaseModule.kt</span> <span class="file">core/data/.../di/ClockModule.kt</span> <span class="file">core/data/.../di/DataModule.kt</span>
+<pre><code>@Module @InstallIn(SingletonComponent::class)
+internal object DatabaseModule {
+    @Provides @Singleton fun provideDatabase(@ApplicationContext context: Context): RecallDatabase =
+        Room.databaseBuilder(context, RecallDatabase::class.java, "recall.db")
+            .fallbackToDestructiveMigration(dropAllTables = true).build()    // a cache: safe to wipe
+    @Provides fun provideDocumentDao(database: RecallDatabase): DocumentDao = database.documentDao()
+    @Provides fun provideWorkManager(@ApplicationContext context: Context): WorkManager = WorkManager.getInstance(context)
+}
+
+@Module @InstallIn(SingletonComponent::class)
+internal object ClockModule { @Provides fun provideClock(): Clock = Clock.systemDefaultZone() }
+
+// DataModule (added one binding)
+@Binds @Singleton abstract fun bindDocumentRepository(impl: DocumentRepositoryImpl): DocumentRepository</code></pre>
+    <ul>
+      <li><code>@Binds</code> is the line that connects the interface in <code>core:domain</code> to the implementation in <code>core:data</code>. The feature module never sees the implementation.</li>
+      <li>The <code>Clock</code> is injected (not <code>System.currentTimeMillis()</code> inside use cases), so tests can pass a fixed time.</li>
+      <li><code>PdfFileStore</code>, <code>UploadScheduler</code>, <code>DocumentRemoteDataSource</code> and <code>DocumentRepositoryImpl</code> have <code>@Inject constructor</code>, so they need no module.</li>
+    </ul>
+  </div>
+
+  <!-- 1.14 -->
+  <div class="step">
+    <span class="num">1.14</span><span class="title">:app: letting WorkManager create Hilt workers</span><br>
+    <span class="file">app/src/main/kotlin/com/besha/recallai/RecallApplication.kt</span> <span class="file">app/src/main/AndroidManifest.xml</span>
+<pre><code>@HiltAndroidApp
+class RecallApplication : Application(), Configuration.Provider {
+    @Inject lateinit var workerFactory: HiltWorkerFactory
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
+}</code></pre>
+<pre><code>&lt;provider android:name="androidx.startup.InitializationProvider"
+          android:authorities="${applicationId}.androidx-startup"
+          android:exported="false" tools:node="merge"&gt;
+    &lt;meta-data android:name="androidx.work.WorkManagerInitializer"
+               android:value="androidx.startup" tools:node="remove" /&gt;
+&lt;/provider&gt;</code></pre>
+    <ul>
+      <li>By default WorkManager starts itself with a factory that knows nothing about Hilt, so it couldn't build <code>UploadDocumentWorker</code> (it has injected constructor arguments).</li>
+      <li>The manifest <b>removes</b> that automatic start. The Application then provides its own configuration with <code>HiltWorkerFactory</code>, and WorkManager starts on first use (<code>WorkManager.getInstance</code>).</li>
+    </ul>
+  </div>
+
+  <!-- 1.15 -->
+  <div class="step">
+    <span class="num">1.15</span><span class="title">Use cases: the business steps the ViewModel calls</span><br>
+    <span class="file">feature/library/.../domain/usecase/*.kt</span> <span class="file">feature/library/.../domain/RelativeTime.kt</span> <span class="file">feature/profile/.../domain/usecase/SignOutUseCase.kt</span>
+    <div class="why"><b>Why in the feature module:</b> only the Library uses them (CLAUDE.md: use cases used by one feature live in that feature's <code>domain/usecase</code>). ViewModels inject use cases only, never repositories.</div>
+<pre><code>class ObserveDocumentsUseCase @Inject constructor(private val documentRepository: DocumentRepository) {
+    operator fun invoke(): Flow&lt;List&lt;Document&gt;&gt; = documentRepository.observeDocuments()
+}
+class RefreshDocumentsUseCase @Inject constructor(private val documentRepository: DocumentRepository) {
+    suspend operator fun invoke(): EmptyResult&lt;DataError.Network&gt; = documentRepository.refresh()
+}</code></pre>
+<pre><code>class UploadPdfUseCase @Inject constructor(private val documentRepository: DocumentRepository) {
+    suspend operator fun invoke(uri: String): EmptyResult&lt;PdfImportError&gt; {
+        val staged = when (val result = documentRepository.stagePdf(uri, PdfLimits.MAX_BYTES)) {
+            is Result.Error -&gt; return result
+            is Result.Success -&gt; result.data
+        }
+        val limitError = when {
+            staged.sizeBytes &gt; PdfLimits.MAX_BYTES -&gt; PdfImportError.TOO_LARGE
+            staged.pageCount &lt;= 0 -&gt; PdfImportError.NO_PAGES
+            staged.pageCount &gt; PdfLimits.MAX_PAGES -&gt; PdfImportError.TOO_MANY_PAGES
+            else -&gt; null
+        }
+        if (limitError != null) { documentRepository.discardStaged(staged); return Result.Error(limitError) }
+        return when (val started = documentRepository.startUpload(staged)) {
+            is Result.Success -&gt; Result.Success(Unit)
+            is Result.Error -&gt; {
+                documentRepository.discardStaged(staged)
+                Result.Error(if (started.error == DataError.Local.DISK_FULL) PdfImportError.DISK_FULL else PdfImportError.UNREADABLE)
+            }
+        }
+    }
+}</code></pre>
+    <ul>
+      <li><code>UploadPdfUseCase</code> holds the <b>business rules</b> (20 MB, 300 pages, at least 1 page). The repository only does the mechanics. Every failure after staging deletes the copied file.</li>
+      <li><code>GetRelativeTimeUseCase(clock)</code> turns a timestamp into <code>RelativeTime</code>: <code>JustNow</code> (&lt; 1 min or in the future), <code>MinutesAgo</code> (&lt; 60 min), <code>HoursAgo</code> (same calendar day), <code>Yesterday</code>, <code>ThisWeek(dayOfWeek)</code> (2–6 days), else <code>OnDate</code>.</li>
+      <li><code>GetTimeOfDayUseCase(clock)</code>: 05–11 is <code>MORNING</code>, 12–16 is <code>AFTERNOON</code>, anything else is <code>EVENING</code>. It drives the greeting.</li>
+      <li><code>SignOutUseCase</code> (profile) now also takes the document repository:
+        <code>authRepository.signOut().onSuccess { documentRepository.clearLocalData() }</code>.</li>
+    </ul>
+  </div>
+
+  <!-- 1.16 -->
+  <div class="step">
+    <span class="num">1.16</span><span class="title">core:designsystem: shared UI pieces</span><br>
+    <span class="file">components/DocumentStatusBadge.kt</span> <span class="file">components/RecallProgressBar.kt</span> <span class="file">components/SkeletonBlock.kt</span> <span class="file">util/Initial.kt</span> <span class="file">theme/RecallIcons.kt</span>
+<pre><code>@Composable fun DocumentStatusBadge(status: DocumentStatus, modifier: Modifier = Modifier) {
+    when (status) {
+        READY -&gt; StatusBadge(stringResource(R.string.status_ready), extended.readyContainer, extended.ready, ...)
+        FAILED -&gt; StatusBadge(stringResource(R.string.status_failed), colors.errorContainer, colors.error, ...)
+        UPLOADING -&gt; StatusBadge(stringResource(R.string.status_uploading), extended.processingContainer, ...)
+        EXTRACTING, EMBEDDING, SUMMARIZING -&gt; StatusBadge(stringResource(R.string.status_processing), ...)
+    }
+}
+
+fun String.initialGrapheme(): String {      // "😀 Amira" → "😀", "léa" → "L"
+    val source = trim(); if (source.isEmpty()) return ""
+    val graphemes = BreakIterator.getCharacterInstance().apply { setText(source) }
+    return source.substring(0, graphemes.next()).uppercase()
+}</code></pre>
+    <ul>
+      <li>All colours come from the theme (<code>MaterialTheme.colorScheme</code> / <code>RecallTheme.extendedColors</code>). There are no hard-coded hex values.</li>
+      <li><code>RecallProgressBar</code> is the amber bar under an uploading row. <code>SkeletonBlock</code> is the shimmering grey placeholder shown while loading.</li>
+      <li><code>RecallIcons</code> gained <code>Plus</code> and <code>Upload</code>. <code>ProfileContract</code> now also uses <code>initialGrapheme()</code>.</li>
+    </ul>
+  </div>
+
+  <!-- 1.17 -->
+  <div class="step">
+    <span class="num">1.17</span><span class="title">feature:library presentation: the MVI screen</span><br>
+    <span class="file">presentation/LibraryContract.kt</span> <span class="file">presentation/PdfImportErrorText.kt</span> <span class="file">presentation/LibraryViewModel.kt</span> <span class="file">presentation/LibraryScreen.kt</span> <span class="file">presentation/components/DocumentRow.kt</span> <span class="file">presentation/components/AddPdfSheet.kt</span> <span class="file">presentation/LibraryNavGraph.kt</span>
+
+    <h4>a. Contract: State, UI model, Action, Event</h4>
+<pre><code>internal data class LibraryState(
+    val timeOfDay: TimeOfDay = TimeOfDay.MORNING, val firstName: String? = null, val avatarInitial: String = "",
+    val documents: List&lt;DocumentUi&gt; = emptyList(),
+    val isLoading: Boolean = true, val isRefreshing: Boolean = false,
+    val isAddSheetOpen: Boolean = false, val isImporting: Boolean = false,
+) { val isEmpty: Boolean get() = !isLoading &amp;&amp; documents.isEmpty() }
+
+internal data class DocumentUi(val id: String, val title: String, val pageCount: Int?,
+    val addedAt: RelativeTime, val status: DocumentStatus, val progress: Float?)   // 0f–1f or null
+
+internal sealed interface LibraryAction {
+    data object OnRefresh : LibraryAction; data object OnAddClick : LibraryAction
+    data object OnAddSheetDismiss : LibraryAction; data class OnPdfPicked(val uri: String) : LibraryAction
+}
+internal sealed interface LibraryEvent { data class ShowMessage(val message: UiText) : LibraryEvent }</code></pre>
+
+    <h4>b. PdfImportErrorText: error enum → translated text</h4>
+<pre><code>internal fun PdfImportError.toUiText(): UiText = when (this) {
+    NOT_A_PDF -&gt; UiText.StringResource(R.string.import_error_not_pdf)
+    TOO_LARGE -&gt; UiText.StringResource(R.string.import_error_too_large, arrayOf(PdfLimits.MAX_BYTES / (1024 * 1024)))
+    TOO_MANY_PAGES -&gt; UiText.StringResource(R.string.import_error_too_many_pages, arrayOf(PdfLimits.MAX_PAGES))
+    DISK_FULL -&gt; UiText.StringResource(DesignSystemR.string.error_disk_full)
+    ...
+}</code></pre>
+
+    <h4>c. LibraryViewModel: combining three sources into one state</h4>
+<pre><code>@HiltViewModel
+internal class LibraryViewModel @Inject constructor(
+    observeAuthState: ObserveAuthStateUseCase, observeDocuments: ObserveDocumentsUseCase,
+    private val refreshDocuments: RefreshDocumentsUseCase, private val uploadPdf: UploadPdfUseCase,
+    private val getRelativeTime: GetRelativeTimeUseCase, private val getTimeOfDay: GetTimeOfDayUseCase,
+) : ViewModel() {
+    private data class UiFlags(val hasRefreshedOnce: Boolean = false, val isRefreshing: Boolean = false,
+                               val isAddSheetOpen: Boolean = false, val isImporting: Boolean = false)
+    private val flags = MutableStateFlow(UiFlags())
+
+    private val documents = observeDocuments()
+        .map&lt;List&lt;Document&gt;, List&lt;Document&gt;?&gt; { it }
+        .onStart { emit(null) }                               // null = "Room hasn't answered yet"
+
+    val state: StateFlow&lt;LibraryState&gt; = combine(observeAuthState(), documents, flags) { auth, docs, ui -&gt;
+        val user = (auth as? AuthState.SignedIn)?.user
+        LibraryState(
+            timeOfDay = getTimeOfDay(), firstName = user?.firstName(), avatarInitial = user?.avatarInitial().orEmpty(),
+            documents = docs.orEmpty().map { it.toUi() },
+            isLoading = docs == null || (docs.isEmpty() &amp;&amp; !ui.hasRefreshedOnce),
+            isRefreshing = ui.isRefreshing, isAddSheetOpen = ui.isAddSheetOpen, isImporting = ui.isImporting,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryState())
+
+    private val _events = Channel&lt;LibraryEvent&gt;()
+    val events = _events.receiveAsFlow()
+
+    init { refresh(isUserInitiated = false) }
+
+    fun onAction(action: LibraryAction) { when (action) {
+        LibraryAction.OnRefresh -&gt; refresh(isUserInitiated = true)
+        LibraryAction.OnAddClick -&gt; flags.update { it.copy(isAddSheetOpen = true) }
+        LibraryAction.OnAddSheetDismiss -&gt; flags.update { it.copy(isAddSheetOpen = false) }
+        is LibraryAction.OnPdfPicked -&gt; import(action.uri)
+    } }
+
+    private fun refresh(isUserInitiated: Boolean) {
+        if (flags.value.isRefreshing) return
+        flags.update { it.copy(isRefreshing = isUserInitiated) }
+        viewModelScope.launch {
+            val result = refreshDocuments()
+            flags.update { it.copy(isRefreshing = false, hasRefreshedOnce = true) }   // flags BEFORE send
+            result.onFailure { error -&gt; _events.send(LibraryEvent.ShowMessage(error.toUiText())) }
+        }
+    }
+
+    private fun import(uri: String) {
+        if (flags.value.isImporting) return
+        flags.update { it.copy(isImporting = true, isAddSheetOpen = false) }
+        viewModelScope.launch {
+            val result = uploadPdf(uri)
+            flags.update { it.copy(isImporting = false) }
+            result.onFailure { error -&gt; _events.send(LibraryEvent.ShowMessage(error.toUiText())) }
+        }
+    }
+
+    private fun Document.toUi() = DocumentUi(id, title, pageCount, addedAt = getRelativeTime(createdAtMillis),
+        status = status, progress = if (status.isInProgress) progress / 100f else null)
+}</code></pre>
+    <ul>
+      <li><b>Three inputs, one state:</b> who's signed in (greeting and avatar), the Room documents, and this screen's own flags.</li>
+      <li><b>Skeleton logic:</b> show skeletons while Room hasn't emitted yet, <i>or</i> while it's empty and the first refresh hasn't finished. This prevents a flash of "No documents" before the server answers.</li>
+      <li><b>Flags before <code>send</code>:</b> the event channel has no buffer, so <code>send</code> waits until the screen collects it. If the flags were updated after it, the screen could stay "loading" while it waits. A unit test caught this.</li>
+      <li>The guards (<code>if (isRefreshing) return</code>, <code>if (isImporting) return</code>) ignore double taps.</li>
+    </ul>
+
+    <h4>d. LibraryRoot and LibraryScreen</h4>
+<pre><code>@Composable internal fun LibraryRoot(onSearchClick: () -&gt; Unit, onProfileClick: () -&gt; Unit,
+                                     viewModel: LibraryViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -&gt;
+        if (uri != null) viewModel.onAction(LibraryAction.OnPdfPicked(uri.toString()))
+    }
+    ObserveAsEvents(viewModel.events) { event -&gt; when (event) {
+        is LibraryEvent.ShowMessage -&gt; scope.launch { snackbarHostState.showSnackbar(event.message.asString(context)) }
+    } }
+    LibraryScreen(state = state, onAction = viewModel::onAction, ...,
+        onUploadPdfClick = { viewModel.onAction(LibraryAction.OnAddSheetDismiss); pdfPicker.launch(arrayOf("application/pdf")) })
+}</code></pre>
+    <ul>
+      <li><b>Root</b> handles the wiring: it gets the ViewModel, collects state, launches the system file picker and shows snackbars. <b>Screen</b> is stateless and previewable. It just draws <code>state</code> and calls <code>onAction</code>.</li>
+      <li><code>LibraryScreen</code> uses a <code>Scaffold</code>, then <code>PullToRefreshBox</code>, then <code>LazyColumn</code>, which shows the header, then the search pill, then <i>skeletons</i>, the <i>empty state</i> or the <i>"Recent" list of <code>DocumentRow</code></i>. The FAB is hidden while loading or empty.</li>
+      <li><code>DocumentRow</code> shows the title, "48 pages · Just now", a <code>DocumentStatusBadge</code>, and a <code>RecallProgressBar</code> when <code>progress != null</code>.</li>
+      <li><code>AddPdfSheet</code> is a <code>ModalBottomSheet</code> with one option, "Upload PDF".</li>
+    </ul>
+
+    <h4>e. LibraryNavGraph: the module's only public API</h4>
+<pre><code>@Serializable data object LibraryRoute
+fun NavGraphBuilder.libraryGraph(onSearchClick: () -&gt; Unit, onProfileClick: () -&gt; Unit) {
+    composable&lt;LibraryRoute&gt; { LibraryRoot(onSearchClick = onSearchClick, onProfileClick = onProfileClick) }
+}</code></pre>
+  </div>
+
+  <!-- 1.18 -->
+  <div class="step">
+    <span class="num">1.18</span><span class="title">:app wiring: the Library tab in MainScaffold</span><br>
+    <span class="file">app/src/main/kotlin/com/besha/recallai/navigation/MainScaffold.kt</span> <span class="file">app/.../navigation/Routes.kt</span>
+<pre><code>NavHost(navController = navController, startDestination = LibraryRoute, ...) {
+    libraryGraph(
+        onSearchClick = { navController.navigateToTab(TopLevelTab.Search) },
+        onProfileClick = { navController.navigateToTab(TopLevelTab.Profile) },
+    )
+    composable&lt;SearchRoute&gt; { ... }  composable&lt;AskRoute&gt; { ... }  profileGraph()
+}
+
+private fun NavHostController.navigateToTab(tab: TopLevelTab) {
+    navigate(tab.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true; restoreState = true
+    }
+}</code></pre>
+    <ul>
+      <li>Features never navigate to each other directly. The Library only gets lambdas, and <code>:app</code> decides that "search" means "switch to the Search tab".</li>
+      <li>The old Library placeholder (route and strings) was removed. <code>Routes.kt</code> now only holds <code>SearchRoute</code> and <code>AskRoute</code>.</li>
+    </ul>
+  </div>
+
+  <!-- 1.19 -->
+  <div class="step">
+    <span class="num">1.19</span><span class="title">Tests and the fake repository</span><br>
+    <span class="file">core/testing/.../FakeDocumentRepository.kt</span> and the test files in <code>core/data/src/test</code>, <code>feature/library/src/test</code>, <code>feature/profile/src/test</code>
+    <ul>
+      <li><b>FakeDocumentRepository</b> implements <code>DocumentRepository</code> in memory. It has <code>emitDocuments()</code>, settable results (<code>refreshResult</code>, <code>stageResult</code>, <code>startUploadResult</code>), "gates" (<code>refreshGate</code>, <code>stageGate</code>) that pause a call until the test releases it, and recorders (<code>refreshCalls</code>, <code>stageCalls</code>, <code>startedUploads</code>, <code>discarded</code>, <code>clearLocalDataCalls</code>).</li>
+      <li><b>RefreshPlanTest</b>: the merge rule (server wins, local-only rows survive, local progress or failure kept while the server says uploading).</li>
+      <li><b>DocumentMappersTest</b>: odd status strings, timestamp formats, clamping, titles with emoji and extensions.</li>
+      <li><b>UploadPdfUseCaseTest</b>: every limit, and that the staged copy is discarded on every failure.</li>
+      <li><b>GetRelativeTimeUseCaseTest</b>: buckets, midnight, and Europe/Berlin DST changes.</li>
+      <li><b>LibraryViewModelTest</b>: skeleton vs empty, cached rows, failed refresh, double pull or pick, every error message, names.</li>
+      <li><b>ProfileViewModelTest</b>: sign-out now clears local data.</li>
+    </ul>
+    <div class="note">Result at the end of M2: <code>assembleDebug</code> passes, and <b>149 tests, 0 failures</b>.</div>
+  </div>
+</section>
+
+<!-- ============================== PART 2 ============================== -->
+<section class="part">
+  <h2>Part 2: Workflows, step by step</h2>
+  <p>Each step names the <b>function</b> that runs and the <b>file</b> it lives in (from Part 1).</p>
+
+  <h3>Workflow A: opening the Library (watch + first refresh)</h3>
+<div class="diagram">LibraryRoot ─► LibraryViewModel.state ─► combine(auth, documents, flags)
+                                          documents = ObserveDocumentsUseCase
+                                            └► DocumentRepositoryImpl.observeDocuments()
+                                                 └► remote.userId  ─flatMapLatest─►  dao.observeForUser(userId)  ◄── ROOM
+LibraryViewModel.init ─► refresh() ─► RefreshDocumentsUseCase ─► DocumentRepositoryImpl.refresh()
+                                                 ├► remote.fetchDocuments()            ◄── SUPABASE (one read)
+                                                 └► dao.replaceFromServer(...)         ──► ROOM (write)
+                                                       └► Room emits ─► observeForUser ─► state ─► screen</div>
+
+  <div class="flowstep"><div class="n">1</div><div class="body">
+    <p>The user taps the Library tab. <code>libraryGraph</code> (<i>LibraryNavGraph.kt</i>) shows <code>LibraryRoot</code> (<i>LibraryScreen.kt</i>), and <code>hiltViewModel()</code> creates <code>LibraryViewModel</code>. Hilt builds the use cases, then <code>DocumentRepositoryImpl</code> (bound in <i>DataModule.kt</i>), then the DAO, data source, file store and scheduler.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">2</div><div class="body">
+    <p><code>LibraryRoot</code> calls <code>viewModel.state.collectAsStateWithLifecycle()</code>. This starts the <code>combine(...)</code> in <i>LibraryViewModel.kt</i>. The first value is the default <code>LibraryState()</code>, with <code>isLoading = true</code>, so the screen shows <b>skeletons</b>.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">3</div><div class="body">
+    <p><code>documents</code> starts with <code>onStart { emit(null) }</code>. Then <code>ObserveDocumentsUseCase</code> calls <code>DocumentRepositoryImpl.observeDocuments()</code>, which waits for <code>remote.userId</code> (<i>DocumentRemoteDataSource.kt</i>) to give the signed-in id. It then subscribes to <code>dao.observeForUser(userId)</code> (<i>DocumentDao.kt</i>). Room returns the cached rows, and <code>toDocument()</code> (<i>DocumentMappers.kt</i>) converts them.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">4</div><div class="body">
+    <p>At the same time, <code>init { refresh(isUserInitiated = false) }</code> runs. It calls <code>RefreshDocumentsUseCase</code>, then <code>DocumentRepositoryImpl.refresh()</code>, which calls <code>remote.fetchDocuments()</code>: a single <code>select … order by created_at desc</code> on Supabase. RLS returns only this user's rows.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">5</div><div class="body">
+    <p>Each <code>DocumentDto</code> becomes an entity with <code>toEntity()</code>. <code>dao.replaceFromServer(userId, rows)</code> runs one transaction: <code>getAllForUser</code>, then <code>planRefresh</code> (<i>RefreshPlan.kt</i>), then <code>deleteByIds</code> and <code>upsertAll</code>.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">6</div><div class="body">
+    <p>Room's table changed, so <code>observeForUser</code> emits the new list by itself. The ViewModel sets <code>hasRefreshedOnce = true</code>, and <code>isLoading</code> becomes false. The screen shows either the <b>"Recent" list</b> or the <b>empty state</b>. Each <code>Document</code> becomes a <code>DocumentUi</code> through <code>toUi()</code>, which uses <code>GetRelativeTimeUseCase</code> for "Just now" or "Yesterday".</p>
+  </div></div>
+  <div class="note">Note that the refresh never hands data to the screen. It only writes Room, and the watcher delivers the change.</div>
+
+  <h3>Workflow B: uploading a PDF, end to end</h3>
+<div class="diagram">tap "+ Add" ─► sheet ─► "Upload PDF" ─► system picker ─► OnPdfPicked(uri)
+  ─► LibraryViewModel.import() ─► UploadPdfUseCase
+        1 stagePdf ─► PdfFileStore.stage()      phone: filesDir/pdfs/{id}.pdf     (checks: size, %PDF-, pages)
+        2 limits   ─► 20 MB / 1..300 pages       (fail → discardStaged)
+        3 startUpload ─► DocumentRepositoryImpl
+              ├► dao.upsert(entity: uploading, isLocalOnly = true)  ──► ROOM ─► row appears on screen
+              └► UploadScheduler.enqueue(id)                         ──► WorkManager (waits for network)
+  UploadDocumentWorker.doWork()
+        ├► remote.insertDocument()  ──► SUPABASE table      ─► dao.markOnServer()          ROOM
+        ├► remote.uploadPdf()       ──► SUPABASE Storage    ─► dao.updateProgress() each 5% ROOM ─► bar moves
+        ├► remote.updateStatus("extracting") ──► SUPABASE   ─► dao.updateStatus()          ROOM ─► "Processing"
+        └► remote.fetchDocument()   ◄── SUPABASE            ─► dao.upsert()                ROOM</div>
+
+  <div class="flowstep"><div class="n">1</div><div class="body">
+    <p><b>Open the sheet.</b> The FAB calls <code>onAction(LibraryAction.OnAddClick)</code>. The ViewModel sets <code>isAddSheetOpen = true</code>, and <code>LibraryScreen</code> shows <code>AddPdfSheet</code> (<i>components/AddPdfSheet.kt</i>).</p>
+  </div></div>
+  <div class="flowstep"><div class="n">2</div><div class="body">
+    <p><b>Pick the file.</b> "Upload PDF" calls <code>onUploadPdfClick</code> in <code>LibraryRoot</code>. That closes the sheet and runs <code>pdfPicker.launch(arrayOf("application/pdf"))</code>. The user chooses a file, and the picker returns a <code>content://</code> URI. The callback sends <code>LibraryAction.OnPdfPicked(uri.toString())</code>.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">3</div><div class="body">
+    <p><b>ViewModel.</b> <code>import(uri)</code> (<i>LibraryViewModel.kt</i>) ignores the pick if one is already importing. Otherwise it sets <code>isImporting = true</code> (the FAB shows a spinner and "Adding PDF…") and calls <code>uploadPdf(uri)</code>.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">4</div><div class="body">
+    <p><b>Stage.</b> <code>UploadPdfUseCase</code> calls <code>documentRepository.stagePdf(uri, 20 MB)</code>, which calls <code>PdfFileStore.stage()</code> on the IO thread:</p>
+    <ol>
+      <li><code>queryNameAndSize</code> reads the file name and declared size. Too big gives <code>TOO_LARGE</code> right away.</li>
+      <li><code>UUID.randomUUID()</code> creates the <b>document id</b>. That id is used everywhere from here on: the file name, the Room key, the server id and the storage path.</li>
+      <li><code>copyPdf</code> checks <code>%PDF-</code> and copies to <code>filesDir/pdfs/{id}.pdf</code>, stopping above 20 MB.</li>
+      <li><code>PdfRenderer</code> counts the pages.</li>
+      <li>It returns <code>StagedPdf(id, fileName, size, pageCount)</code>.</li>
+    </ol>
+  </div></div>
+  <div class="flowstep"><div class="n">5</div><div class="body">
+    <p><b>Business limits.</b> Back in <code>UploadPdfUseCase</code>: if the PDF has more than 20 MB, 0 pages or more than 300 pages, it calls <code>discardStaged</code> (which deletes the copy) and returns the error.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">6</div><div class="body">
+    <p><b>Add to the library (Room first).</b> <code>DocumentRepositoryImpl.startUpload(staged)</code> builds a <code>DocumentEntity</code> with <code>status = "uploading"</code>, <code>progress = 0</code>, <code>isLocalOnly = true</code>, <code>storagePath = "{userId}/{id}.pdf"</code> and a title from <code>titleFromFileName</code>. It calls <code>dao.upsert(entity)</code>.</p>
+    <p>That's a Room write, so <code>observeForUser</code> emits and the <b>new row appears on the screen right away</b> with an "Uploading" badge and an empty bar, even with no internet.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">7</div><div class="body">
+    <p><b>Queue the background job.</b> <code>uploadScheduler.enqueue(id)</code> (<i>UploadScheduler.kt</i>) asks WorkManager for a unique job that needs a network connection. The use case returns <code>Success</code>, and the ViewModel sets <code>isImporting = false</code>. The user can now leave the screen or close the app.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">8</div><div class="body">
+    <p><b>The worker starts</b> as soon as there's a network. WorkManager uses <code>HiltWorkerFactory</code> (<i>RecallApplication.kt</i>) to build <code>UploadDocumentWorker</code> with its injected DAO, data source and file store. <code>doWork()</code> reads the id from <code>inputData</code>, loads the row with <code>dao.getById</code>, checks that it's still <code>uploading</code>, and reads the bytes with <code>files.readBytes(id)</code>.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">9</div><div class="body">
+    <p><b>Create the server row.</b> <code>remote.insertDocument(document.toInsertDto())</code> upserts into <code>public.documents</code>, ignoring duplicates. Then <code>dao.markOnServer(id)</code> sets <code>isLocalOnly = false</code>, because the server now knows the document.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">10</div><div class="body">
+    <p><b>Upload the file.</b> <code>remote.uploadPdf(storagePath, bytes)</code> streams the file to bucket <code>pdfs</code> at <code>{userId}/{id}.pdf</code>. Every 5 % the callback runs <code>dao.updateProgress(id, percent)</code>. Each Room write makes <code>observeForUser</code> emit, and the ViewModel maps <code>progress / 100f</code>, so <b>the bar moves</b>.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">11</div><div class="body">
+    <p><b>Hand over to processing.</b> <code>remote.updateStatus(id, "extracting", 0, null)</code> runs on Supabase, then <code>dao.updateStatus(...)</code> runs in Room. The badge changes to <b>"Processing"</b> (<code>DocumentStatusBadge</code>).</p>
+  </div></div>
+  <div class="flowstep"><div class="n">12</div><div class="body">
+    <p><b>Sync server fields.</b> <code>remote.fetchDocument(id)</code>, then <code>toEntity()</code>, then <code>dao.upsert</code>. This copies the server's real <code>created_at</code> into Room. The worker returns <code>Result.success()</code>. The document now waits in <code>extracting</code> for M3's pipeline.</p>
+  </div></div>
+
+  <h3>Workflow C: when the upload fails (retry, then failed)</h3>
+  <div class="flowstep"><div class="n">1</div><div class="body">
+    <p>Any Supabase call in the worker that returns <code>Result.Error(DataError.Network.X)</code> goes to <code>handle(document, X)</code> (<i>UploadDocumentWorker.kt</i>).</p>
+  </div></div>
+  <div class="flowstep"><div class="n">2</div><div class="body">
+    <p>If <code>X</code> is in <code>RETRYABLE</code> (no internet, timeout, 429, 5xx, unauthorized or unknown) and fewer than 5 attempts have run, it returns <code>Result.retry()</code>. WorkManager waits (15 s, 30 s, 60 s, …, and also for the network) and calls <code>doWork()</code> again. Because the insert is idempotent and the upload uses <code>upsert = true</code>, repeating finished steps is harmless. The row stays "Uploading" on screen in the meantime.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">3</div><div class="body">
+    <p>Otherwise <code>fail(document, "upload_failed")</code> runs. It sets <code>status = "failed"</code> in <b>Room first</b>, so the user sees a red <b>"Failed"</b> badge, then tries the same on Supabase as a best effort. A missing local copy fails at once with <code>"file_missing"</code>.</p>
+  </div></div>
+  <div class="note">Why the refresh rule keeps the local "failed": if the server never received the status update, it still says <code>uploading</code>. <code>planRefresh</code> keeps the phone's <code>failed</code> in that case, so a refresh can't hide the failure.</div>
+
+  <h3>Workflow D: pull-to-refresh and the merge rule</h3>
+  <div class="flowstep"><div class="n">1</div><div class="body">
+    <p>The user pulls down. <code>PullToRefreshBox.onRefresh</code> calls <code>onAction(LibraryAction.OnRefresh)</code>, which calls <code>refresh(isUserInitiated = true)</code>. That sets <code>isRefreshing = true</code>, so the spinner shows. A second pull while one is running is ignored.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">2</div><div class="body">
+    <p>The same path as Workflow A, steps 4–6 runs: <code>fetchDocuments()</code>, then <code>replaceFromServer</code>, then <code>planRefresh</code>.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">3</div><div class="body">
+    <p>Examples of what <code>planRefresh</code> decides:</p>
+    <table>
+      <tr><th>Situation</th><th>Room before</th><th>Server says</th><th>Result in Room</th></tr>
+      <tr><td>Deleted on another device</td><td>row A</td><td>(no A)</td><td>A deleted</td></tr>
+      <tr><td>Just picked, worker hasn't run</td><td>B, isLocalOnly</td><td>(no B)</td><td>B kept</td></tr>
+      <tr><td>Upload running on this phone</td><td>C uploading 70 %</td><td>C uploading 0 %</td><td>C uploading 70 %</td></tr>
+      <tr><td>Worker gave up, server not told</td><td>D failed</td><td>D uploading</td><td>D failed</td></tr>
+      <tr><td>Upload finished</td><td>E uploading 100 %</td><td>E extracting</td><td>E extracting (server wins)</td></tr>
+      <tr><td>Uploading on another device</td><td>(no F)</td><td>F uploading 0 %</td><td>F uploading 0 %</td></tr>
+    </table>
+  </div></div>
+  <div class="flowstep"><div class="n">4</div><div class="body">
+    <p>The ViewModel sets <code>isRefreshing = false</code>. On failure (for example, offline) it sends <code>LibraryEvent.ShowMessage</code>. The cached rows stay on screen.</p>
+  </div></div>
+
+  <h3>Workflow E: sign-out</h3>
+  <div class="flowstep"><div class="n">1</div><div class="body">
+    <p>On the Profile screen, the user signs out. <code>SignOutUseCase</code> (<i>feature/profile</i>) calls <code>authRepository.signOut()</code>.</p>
+  </div></div>
+  <div class="flowstep"><div class="n">2</div><div class="body">
+    <p>On success it runs <code>documentRepository.clearLocalData()</code>. That calls <code>uploadScheduler.cancelAll()</code> (stops pending uploads by tag), then <code>dao.deleteAll()</code> (empties the cache), then <code>files.deleteAll()</code> (deletes <code>filesDir/pdfs</code>).</p>
+  </div></div>
+  <div class="flowstep"><div class="n">3</div><div class="body">
+    <p><code>remote.userId</code> becomes <code>null</code>, so <code>observeDocuments()</code> switches to <code>flowOf(emptyList())</code>. The next account will never see the previous account's documents.</p>
+  </div></div>
+
+  <h3>Workflow F: how an error becomes a message on screen</h3>
+<div class="diagram">PdfFileStore / UploadPdfUseCase  ─► Result.Error(PdfImportError.TOO_MANY_PAGES)
+LibraryViewModel.import()        ─► error.toUiText()   (PdfImportErrorText.kt)
+                                    = UiText.StringResource(R.string.import_error_too_many_pages, arrayOf(300))
+_events.send(LibraryEvent.ShowMessage(...))  (after flags are updated)
+LibraryRoot.ObserveAsEvents      ─► snackbarHostState.showSnackbar(message.asString(context))
+                                    "This PDF has more than 300 pages" (translated, from strings.xml)</div>
+  <p>Network errors from refresh follow the same path, but use <code>DataError.Network.toUiText()</code> from <code>core:designsystem</code> (for example <code>error_no_internet</code>). No raw exception text ever reaches the user.</p>
+</section>
+
+<!-- ============================== CHEAT SHEET ============================== -->
+<section class="part">
+  <h2>Cheat sheet: which method reads what, and when</h2>
+  <table>
+    <tr><th>Method</th><th>Class (file)</th><th>Watch or one-time?</th><th>Reads</th><th>Who calls it, and when</th></tr>
+    <tr><td><code>observeForUser(userId)</code></td><td>DocumentDao</td><td><b>Watch</b> (Flow)</td><td>Room rows for one user</td><td><code>observeDocuments()</code>. The only source the screen watches. It re-emits on every Room change.</td></tr>
+    <tr><td><code>userId</code></td><td>DocumentRemoteDataSource</td><td><b>Watch</b> (Flow)</td><td>Who is signed in (Supabase Auth)</td><td><code>observeDocuments()</code>, to choose whose rows to watch.</td></tr>
+    <tr><td><code>fetchDocuments()</code></td><td>DocumentRemoteDataSource</td><td>One-time</td><td>All the user's server rows</td><td><code>refresh()</code>: when the screen opens, and on pull-to-refresh. The result goes into Room.</td></tr>
+    <tr><td><code>getAllForUser(userId)</code></td><td>DocumentDao</td><td>One-time</td><td>Room rows for one user</td><td>Only inside <code>replaceFromServer()</code>, as the "local side" of the merge.</td></tr>
+    <tr><td><code>fetchDocument(id)</code></td><td>DocumentRemoteDataSource</td><td>One-time</td><td>One server row</td><td>The worker, at the end of an upload.</td></tr>
+    <tr><td><code>getById(id)</code></td><td>DocumentDao</td><td>One-time</td><td>One Room row</td><td>The worker, at the start of <code>doWork()</code>.</td></tr>
+  </table>
+
+  <h3>Who writes where</h3>
+  <table>
+    <tr><th>Moment</th><th>Writes to Room</th><th>Writes to Supabase</th></tr>
+    <tr><td>PDF picked</td><td>new row: uploading, isLocalOnly</td><td>nothing yet</td></tr>
+    <tr><td>Worker step 1</td><td>markOnServer</td><td>insert row into <code>documents</code></td></tr>
+    <tr><td>Worker step 2</td><td>progress every 5 %</td><td>file into <code>pdfs/{uid}/{id}.pdf</code></td></tr>
+    <tr><td>Worker step 3</td><td>status extracting</td><td>status extracting</td></tr>
+    <tr><td>Worker gives up</td><td>status failed</td><td>status failed (best effort)</td></tr>
+    <tr><td>Refresh</td><td>replaceFromServer (merge)</td><td>nothing (read only)</td></tr>
+    <tr><td>Sign-out</td><td>deleteAll</td><td>nothing (sign-out only)</td></tr>
+  </table>
+
+  <h3>What comes in M3</h3>
+  <p>When the server changes a document's status (extracting, embedding, summarizing, ready), the phone only notices on the next refresh, because nothing watches Supabase yet. M3 adds a <b>Supabase Realtime</b> subscription: server changes get written into Room, and <code>observeForUser</code> updates the screen live. The screen code stays the same.</p>
+</section>
+
+</body>
+</html>

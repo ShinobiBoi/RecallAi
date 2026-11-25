@@ -1,0 +1,49 @@
+<resources>
+    <string name="library_title">Library</string>
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_afternoon">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="greeting_morning_name">Good morning, %1$s</string>
+    <string name="greeting_afternoon_name">Good afternoon, %1$s</string>
+    <string name="greeting_evening_name">Good evening, %1$s</string>
+    <string name="welcome">Welcome</string>
+    <string name="welcome_name">Welcome, %1$s</string>
+    <string name="cd_open_profile">Open profile</string>
+    <string name="search_hint">Search across everything you saved</string>
+    <string name="recent">Recent</string>
+    <string name="newest_first">Newest first</string>
+    <string name="add">Add</string>
+    <string name="adding_pdf">Adding PDF…</string>
+
+    <plurals name="page_count">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <string name="meta_separator">%1$s · %2$s</string>
+
+    <string name="time_just_now">Just now</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%1$d min ago</item>
+        <item quantity="other">%1$d min ago</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <string name="time_yesterday">Yesterday</string>
+
+    <string name="empty_title">Your library is empty</string>
+    <string name="empty_body">Add a PDF. Recall reads it so you can ask questions about it and search it by meaning.</string>
+    <string name="empty_action">Add your first document</string>
+
+    <string name="add_sheet_title">Add to your library</string>
+    <string name="add_sheet_body">Recall reads it, then you can ask questions and search it.</string>
+    <string name="add_sheet_upload_pdf">Upload PDF</string>
+    <string name="add_sheet_upload_pdf_caption">PDF · up to %1$d MB, %2$d pages</string>
+
+    <string name="import_error_not_pdf">That file isn\'t a PDF. Choose a PDF file.</string>
+    <string name="import_error_unreadable">Couldn\'t open this PDF. It may be damaged or password-protected.</string>
+    <string name="import_error_no_pages">This PDF has no pages.</string>
+    <string name="import_error_too_large">This PDF is larger than %1$d MB.</string>
+    <string name="import_error_too_many_pages">This PDF has more than %1$d pages.</string>
+</resources>

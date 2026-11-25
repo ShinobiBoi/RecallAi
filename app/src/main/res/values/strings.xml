@@ -9,8 +9,6 @@
     <string name="tab_search">Search</string>
     <string name="tab_ask">Ask</string>
     <string name="tab_profile">Profile</string>
-    <string name="library_placeholder_title">Your library is empty</string>
-    <string name="library_placeholder_body">Soon you\'ll add PDFs here, and Recall will read them so you can ask questions.</string>
     <string name="search_placeholder_title">Search by meaning</string>
     <string name="search_placeholder_body">Find passages across your documents, even when the words don\'t match.</string>
     <string name="ask_placeholder_title">Ask your documents</string>

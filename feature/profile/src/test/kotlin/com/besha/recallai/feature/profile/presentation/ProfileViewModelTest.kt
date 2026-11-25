@@ -12,6 +12,7 @@ import com.besha.recallai.core.domain.util.Result
 import com.besha.recallai.core.model.AuthState
 import com.besha.recallai.core.model.User
 import com.besha.recallai.core.testing.FakeAuthRepository
+import com.besha.recallai.core.testing.FakeDocumentRepository
 import com.besha.recallai.core.testing.MainDispatcherExtension
 import com.besha.recallai.feature.profile.domain.usecase.SignOutUseCase
 import kotlinx.coroutines.test.runTest
@@ -33,13 +34,15 @@ class ProfileViewModelTest {
     val mainDispatcher = MainDispatcherExtension()
 
     private lateinit var repository: FakeAuthRepository
+    private lateinit var documents: FakeDocumentRepository
     private lateinit var viewModel: ProfileViewModel
 
     @BeforeEach
     fun setUp() {
         repository = FakeAuthRepository()
+        documents = FakeDocumentRepository()
         repository.authState.value = AuthState.SignedIn(User(id = "u1", email = "amira@example.com", name = "amira"))
-        viewModel = ProfileViewModel(ObserveAuthStateUseCase(repository), SignOutUseCase(repository))
+        viewModel = ProfileViewModel(ObserveAuthStateUseCase(repository), SignOutUseCase(repository, documents))
     }
 
     @Test
@@ -79,6 +82,7 @@ class ProfileViewModelTest {
             viewModel.onAction(ProfileAction.OnSignOutConfirm)
             assertThat(expectMostRecentItem().showSignOutDialog).isFalse()
             assertThat(repository.signOutCalls).isEqualTo(1)
+            assertThat(documents.clearLocalDataCalls).isEqualTo(1)
         }
     }
 
@@ -100,6 +104,8 @@ class ProfileViewModelTest {
             assertThat(awaitItem()).isEqualTo(
                 ProfileEvent.Error(UiText.StringResource(DesignSystemR.string.error_no_internet))
             )
+            // Still signed in, so the local library must survive.
+            assertThat(documents.clearLocalDataCalls).isEqualTo(0)
         }
     }
 }

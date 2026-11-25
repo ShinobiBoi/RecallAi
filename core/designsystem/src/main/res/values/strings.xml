@@ -7,6 +7,9 @@
     <string name="cd_loading">Loading</string>
     <string name="doc_type_pdf">PDF</string>
     <string name="status_ready">Ready</string>
+    <string name="status_uploading">Uploading</string>
+    <string name="status_processing">Processing</string>
+    <string name="status_failed">Failed</string>
 
     <!-- Data errors (DataError.toUiText) -->
     <string name="error_no_internet">No internet connection. Check your network and try again.</string>

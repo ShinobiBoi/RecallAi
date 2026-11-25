@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.recallai.android.library)
     alias(libs.plugins.recallai.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 // Supabase URL + publishable key live in local.properties (gitignored), never in tracked files.
@@ -38,5 +39,20 @@ dependencies {
     implementation(platform(libs.supabase.bom))
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)
+    implementation(libs.supabase.storage)
     implementation(libs.ktor.client.okhttp)
+
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
+
+    testImplementation(projects.core.testing)
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
