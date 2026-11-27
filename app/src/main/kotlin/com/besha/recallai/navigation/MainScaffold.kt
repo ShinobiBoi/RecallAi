@@ -2,6 +2,7 @@ package com.besha.recallai.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
@@ -24,12 +25,13 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.besha.recallai.R
-import com.besha.recallai.core.designsystem.components.EmptyPlaceholder
 import com.besha.recallai.core.designsystem.theme.RecallIcons
+import com.besha.recallai.feature.ask.presentation.AskRoute
+import com.besha.recallai.feature.ask.presentation.DocumentChatRoute
+import com.besha.recallai.feature.ask.presentation.askGraph
 import com.besha.recallai.feature.search.presentation.SearchRoute
 import com.besha.recallai.feature.search.presentation.searchGraph
 import com.besha.recallai.feature.detail.presentation.DetailRoute
@@ -38,6 +40,8 @@ import com.besha.recallai.feature.library.presentation.LibraryRoute
 import com.besha.recallai.feature.library.presentation.libraryGraph
 import com.besha.recallai.feature.profile.presentation.ProfileRoute
 import com.besha.recallai.feature.profile.presentation.profileGraph
+import com.besha.recallai.feature.viewer.presentation.ViewerRoute
+import com.besha.recallai.feature.viewer.presentation.viewerGraph
 import kotlin.reflect.KClass
 
 private enum class TopLevelTab(
@@ -49,7 +53,7 @@ private enum class TopLevelTab(
     // The design marks the selected tab with the tonal pill, not a filled icon variant.
     Library(LibraryRoute, LibraryRoute::class, R.string.tab_library, RecallIcons.Library),
     Search(SearchRoute, SearchRoute::class, R.string.tab_search, RecallIcons.Search),
-    Ask(AskRoute, AskRoute::class, R.string.tab_ask, RecallIcons.Chat),
+    Ask(AskRoute(), AskRoute::class, R.string.tab_ask, RecallIcons.Chat),
     Profile(ProfileRoute, ProfileRoute::class, R.string.tab_profile, RecallIcons.User),
 }
 
@@ -80,7 +84,10 @@ fun MainScaffold(modifier: Modifier = Modifier) {
         NavHost(
             navController = navController,
             startDestination = LibraryRoute,
-            modifier = Modifier.padding(innerPadding),
+            // Consumed, so screens' own Scaffolds and imePadding don't add the system bars a second time.
+            modifier = Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
         ) {
             libraryGraph(
                 onSearchClick = { navController.navigateToTab(TopLevelTab.Search) },
@@ -89,19 +96,45 @@ fun MainScaffold(modifier: Modifier = Modifier) {
                     navController.navigate(DetailRoute(documentId)) { launchSingleTop = true }
                 },
             )
-            detailGraph(onBack = { navController.popBackStack() })
+            detailGraph(
+                onBack = { navController.popBackStack() },
+                onOpenPage = { documentId, page -> navController.navigate(ViewerRoute(documentId, page)) },
+                onOpenChat = { documentId, question ->
+                    navController.navigate(DocumentChatRoute(documentId, question)) { launchSingleTop = true }
+                },
+            )
             searchGraph(
-                onDocumentClick = { documentId ->
+                onResultClick = { result ->
+                    navController.navigate(ViewerRoute(result.documentId, result.page, quote = result.quote))
+                },
+            )
+            askGraph(
+                onOpenCitation = { citation ->
+                    navController.navigate(
+                        ViewerRoute(
+                            documentId = citation.documentId,
+                            page = citation.page,
+                            quote = citation.quote,
+                            citationNumber = citation.citationNumber,
+                            question = citation.question,
+                        ),
+                    )
+                },
+                onSearchEverything = { question ->
+                    // A fresh Ask tab entry, so it asks the question in the Everything thread.
+                    navController.navigate(AskRoute(question)) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    }
+                },
+                onAddDocument = { navController.navigateToTab(TopLevelTab.Library) },
+                onBack = { navController.popBackStack() },
+            )
+            viewerGraph(
+                onBack = { navController.popBackStack() },
+                onOpenDetails = { documentId ->
                     navController.navigate(DetailRoute(documentId)) { launchSingleTop = true }
                 },
             )
-            composable<AskRoute> {
-                EmptyPlaceholder(
-                    icon = RecallIcons.Chat,
-                    title = stringResource(R.string.ask_placeholder_title),
-                    body = stringResource(R.string.ask_placeholder_body),
-                )
-            }
             profileGraph()
         }
     }

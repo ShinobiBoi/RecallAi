@@ -179,3 +179,73 @@ async function generateJsonWith(
     await sleep(1000 * 2 ** (attempt - 1));
   }
 }
+
+/**
+ * Streams the answer text of `streamGenerateContent` (SSE), trying [models] in order. The fallback only
+ * happens when a model refuses the request (429/503 status), which is always before the first token;
+ * an error after text started streaming is thrown to the caller. Thought parts are skipped.
+ */
+export async function* streamText(
+  models: string[],
+  prompt: string,
+  maxOutputTokens: number,
+): AsyncGenerator<string> {
+  const body = JSON.stringify({
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: { maxOutputTokens },
+  });
+
+  let response: Response | null = null;
+  let lastError: unknown = new GeminiError("no model given", false);
+  for (const model of models) {
+    try {
+      response = await fetch(`${BASE_URL}/${model}:streamGenerateContent?alt=sse`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey() },
+        body,
+      });
+    } catch (e) {
+      throw new GeminiError(`network: ${e}`, true);
+    }
+    if (response.ok && response.body) break;
+
+    const status = response.status;
+    const detail = (await response.text()).replace(/\s+/g, " ").slice(0, 1200);
+    lastError = new GeminiHttpError(`gemini ${model} ${status}: ${detail}`, status === 429 || status >= 500, status);
+    response = null;
+    if (!isBusy(lastError)) throw lastError;
+    console.warn(`gemini ${model} busy (${status}), trying the next model`);
+  }
+  if (!response?.body) throw lastError;
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  let finishReason: string | undefined;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let newline: number;
+    while ((newline = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, newline).replace(/\r$/, "");
+      buffer = buffer.slice(newline + 1);
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (!payload) continue;
+      const json = JSON.parse(payload);
+      const candidate = json.candidates?.[0];
+      if (!candidate) {
+        const reason = json.promptFeedback?.blockReason;
+        if (reason) throw new GeminiError(`blocked: ${reason}`, false);
+        continue;
+      }
+      const parts: { text?: string; thought?: boolean }[] = candidate.content?.parts ?? [];
+      const text = parts.filter((p) => !p.thought && typeof p.text === "string").map((p) => p.text).join("");
+      if (text) yield text;
+      if (candidate.finishReason) finishReason = candidate.finishReason;
+    }
+  }
+  if (finishReason && finishReason !== "STOP") {
+    throw new GeminiError(`finish ${finishReason}`, finishReason === "MAX_TOKENS");
+  }
+}

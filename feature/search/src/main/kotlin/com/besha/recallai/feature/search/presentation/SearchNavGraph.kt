@@ -7,9 +7,12 @@ import kotlinx.serialization.Serializable
 /** The Search tab. */
 @Serializable data object SearchRoute
 
-/** [onDocumentClick] opens a result's document (another feature), wired in :app. */
-fun NavGraphBuilder.searchGraph(onDocumentClick: (documentId: String) -> Unit) {
+/** A tapped result: the viewer opens [page] of the document with [quote] (the snippet) highlighted. */
+data class SearchResultTarget(val documentId: String, val page: Int, val quote: String)
+
+/** [onResultClick] opens the viewer (another feature), wired in :app. */
+fun NavGraphBuilder.searchGraph(onResultClick: (SearchResultTarget) -> Unit) {
     composable<SearchRoute> {
-        SearchRoot(onDocumentClick = onDocumentClick)
+        SearchRoot(onResultClick = onResultClick)
     }
 }

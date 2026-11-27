@@ -5,8 +5,9 @@ import com.besha.recallai.core.designsystem.util.UiText
 import com.besha.recallai.core.model.DocumentError
 import com.besha.recallai.core.model.DocumentStatus
 import com.besha.recallai.core.model.KeyPoint
+import com.besha.recallai.core.model.QuestionSuggestion
 import com.besha.recallai.core.model.RelativeTime
-import com.besha.recallai.core.model.SummarySegment
+import com.besha.recallai.core.model.MarkedSegment
 import java.time.LocalDate
 
 internal data class DetailState(
@@ -20,10 +21,14 @@ internal data class DetailState(
     val isRequestingSummary: Boolean = false,
     val isDeleteDialogVisible: Boolean = false,
     val isDeleting: Boolean = false,
+    /** The Ask tab (M6): what is typed, suggestions from the key points, and the size of the saved thread. */
+    val askInput: String = "",
+    val askSuggestions: List<QuestionSuggestion> = emptyList(),
+    val chatMessageCount: Int = 0,
 )
 
-/** Summary / Details. Ask arrives in M6 (decision 1 of M4). */
-internal enum class DetailTab { SUMMARY, DETAILS }
+/** Summary / Ask / Details (README: Flashcards and Quizzes are out of scope). */
+internal enum class DetailTab { SUMMARY, ASK, DETAILS }
 
 /** What the body shows. */
 internal sealed interface DetailContent {
@@ -75,7 +80,7 @@ internal sealed interface SummaryUi {
 
     /** [segments] is the text split at `[n]` markers, which point at `keyPoints[n - 1]`. */
     data class Ready(
-        val segments: List<SummarySegment>,
+        val segments: List<MarkedSegment>,
         val keyPoints: List<KeyPoint>,
     ) : SummaryUi
 }
@@ -99,6 +104,10 @@ internal sealed interface DetailAction {
     data object OnDeleteClick : DetailAction
     data object OnDeleteConfirm : DetailAction
     data object OnDeleteDismiss : DetailAction
+    data class OnAskInputChange(val text: String) : DetailAction
+
+    /** The typed question was handed to the document chat: clear the field. */
+    data object OnAskSent : DetailAction
 }
 
 internal sealed interface DetailEvent {

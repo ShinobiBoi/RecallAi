@@ -12,7 +12,9 @@ import com.besha.recallai.core.domain.util.Result
 import com.besha.recallai.core.model.AuthState
 import com.besha.recallai.core.model.User
 import com.besha.recallai.core.testing.FakeAuthRepository
+import com.besha.recallai.core.testing.FakeChatRepository
 import com.besha.recallai.core.testing.FakeDocumentRepository
+import com.besha.recallai.core.testing.FakePdfRepository
 import com.besha.recallai.core.testing.FakeSearchRepository
 import com.besha.recallai.core.testing.MainDispatcherExtension
 import com.besha.recallai.feature.profile.domain.usecase.SignOutUseCase
@@ -37,6 +39,8 @@ class ProfileViewModelTest {
     private lateinit var repository: FakeAuthRepository
     private lateinit var documents: FakeDocumentRepository
     private lateinit var search: FakeSearchRepository
+    private val chat = FakeChatRepository()
+    private val pdfs = FakePdfRepository()
     private lateinit var viewModel: ProfileViewModel
 
     @BeforeEach
@@ -45,7 +49,7 @@ class ProfileViewModelTest {
         documents = FakeDocumentRepository()
         search = FakeSearchRepository()
         repository.authState.value = AuthState.SignedIn(User(id = "u1", email = "amira@example.com", name = "amira"))
-        viewModel = ProfileViewModel(ObserveAuthStateUseCase(repository), SignOutUseCase(repository, documents, search))
+        viewModel = ProfileViewModel(ObserveAuthStateUseCase(repository), SignOutUseCase(repository, documents, search, chat, pdfs))
     }
 
     @Test
@@ -87,6 +91,8 @@ class ProfileViewModelTest {
             assertThat(repository.signOutCalls).isEqualTo(1)
             assertThat(documents.clearLocalDataCalls).isEqualTo(1)
             assertThat(search.clearLocalDataCalls).isEqualTo(1)
+            assertThat(chat.clearLocalDataCalls).isEqualTo(1)
+            assertThat(pdfs.clearCacheCalls).isEqualTo(1)
         }
     }
 
@@ -111,6 +117,7 @@ class ProfileViewModelTest {
             // Still signed in, so the local library must survive.
             assertThat(documents.clearLocalDataCalls).isEqualTo(0)
             assertThat(search.clearLocalDataCalls).isEqualTo(0)
+            assertThat(chat.clearLocalDataCalls).isEqualTo(0)
         }
     }
 }

@@ -63,6 +63,7 @@ import com.besha.recallai.core.designsystem.util.toTitleUiText
 import com.besha.recallai.core.model.DocumentError
 import com.besha.recallai.core.model.DocumentStatus
 import com.besha.recallai.feature.detail.R
+import com.besha.recallai.feature.detail.presentation.components.AskTab
 import com.besha.recallai.feature.detail.presentation.components.DeleteDocumentDialog
 import com.besha.recallai.feature.detail.presentation.components.DetailsSection
 import com.besha.recallai.feature.detail.presentation.components.DocumentHeader
@@ -75,6 +76,8 @@ import com.besha.recallai.core.designsystem.R as DesignSystemR
 @Composable
 internal fun DetailRoot(
     onBack: () -> Unit,
+    onOpenPage: (page: Int) -> Unit,
+    onOpenChat: (question: String?) -> Unit,
     viewModel: DetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -95,6 +98,8 @@ internal fun DetailRoot(
         state = state,
         onAction = viewModel::onAction,
         onBack = onBack,
+        onOpenPage = onOpenPage,
+        onOpenChat = onOpenChat,
         snackbarHostState = snackbarHostState,
     )
 }
@@ -105,6 +110,8 @@ internal fun DetailScreen(
     state: DetailState,
     onAction: (DetailAction) -> Unit,
     onBack: () -> Unit,
+    onOpenPage: (page: Int) -> Unit = {},
+    onOpenChat: (question: String?) -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
@@ -127,7 +134,7 @@ internal fun DetailScreen(
                     onRetry = { onAction(DetailAction.OnRetryClick) },
                     onRemove = { onAction(DetailAction.OnDeleteClick) },
                 )
-                is DetailContent.Ready -> ReadyBody(content, state, onAction)
+                is DetailContent.Ready -> ReadyBody(content, state, onAction, onOpenPage, onOpenChat)
             }
         }
     }
@@ -306,11 +313,31 @@ private fun FailedBody(
     }
 }
 
-/** DetailSummary.html / DetailInfo.html: header, then the Summary or Details tab (Ask arrives in M6). */
+/** DetailSummary.html / DetailAsk.html / DetailInfo.html: header, then the selected tab. */
 @Composable
-private fun ReadyBody(content: DetailContent.Ready, state: DetailState, onAction: (DetailAction) -> Unit) {
+private fun ReadyBody(
+    content: DetailContent.Ready,
+    state: DetailState,
+    onAction: (DetailAction) -> Unit,
+    onOpenPage: (page: Int) -> Unit,
+    onOpenChat: (question: String?) -> Unit,
+) {
     Column(Modifier.fillMaxSize()) {
         DetailTabs(selected = state.selectedTab, onSelect = { onAction(DetailAction.OnTabSelect(it)) })
+        if (state.selectedTab == DetailTab.ASK) {
+            AskTab(
+                state = state,
+                pageCount = content.info.pageCount,
+                onInputChange = { onAction(DetailAction.OnAskInputChange(it)) },
+                onAsk = { question ->
+                    onOpenChat(question)
+                    onAction(DetailAction.OnAskSent)
+                },
+                onContinue = { onOpenChat(null) },
+                modifier = Modifier.weight(1f),
+            )
+            return@Column
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -325,6 +352,7 @@ private fun ReadyBody(content: DetailContent.Ready, state: DetailState, onAction
                     summary = content.summary,
                     isRequesting = state.isRequestingSummary,
                     onGenerate = { onAction(DetailAction.OnGenerateSummaryClick) },
+                    onPageClick = onOpenPage,
                 )
                 DetailTab.DETAILS -> DetailsSection(
                     info = content.info,
@@ -332,6 +360,7 @@ private fun ReadyBody(content: DetailContent.Ready, state: DetailState, onAction
                     isDeleting = state.isDeleting,
                     onDelete = { onAction(DetailAction.OnDeleteClick) },
                 )
+                DetailTab.ASK -> Unit // drawn above, with its own scrolling and input bar
             }
         }
     }
@@ -370,6 +399,7 @@ private fun DetailTabs(selected: DetailTab, onSelect: (DetailTab) -> Unit) {
 
 private fun DetailTab.label(): Int = when (this) {
     DetailTab.SUMMARY -> R.string.tab_summary
+    DetailTab.ASK -> R.string.tab_ask
     DetailTab.DETAILS -> R.string.tab_details
 }
 

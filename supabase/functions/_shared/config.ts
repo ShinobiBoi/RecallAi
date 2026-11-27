@@ -36,3 +36,19 @@ export const SEARCH_MATCH_COUNT = 20;
 export const SEARCH_THRESHOLD = 0.55;
 /** Longest query accepted, in characters. */
 export const SEARCH_QUERY_MAX_CHARS = 500;
+
+/**
+ * Chat (M6): passages given to the model, and caps. Since 2026-11-28 the similarity is only a floor that drops
+ * junk: the model decides what is relevant (it can also do tasks, small talk and clarifying questions).
+ */
+export const CHAT_MATCH_COUNT = 8;
+export const CHAT_MIN_SIMILARITY = 0.45;
+/** Extra passages spread evenly over the document in a document chat, for broad tasks (quiz, summary). */
+export const CHAT_SPREAD_CHUNKS = 8;
+export const CHAT_QUESTION_MAX_CHARS = 1000;
+/** Past messages (user + assistant) given to the model for follow-up questions. */
+export const CHAT_HISTORY_MESSAGES = 6;
+/** Includes thinking tokens; a 5-question quiz with answers needs room. */
+export const ANSWER_MAX_OUTPUT_TOKENS = 8192;
+/** Document titles listed in the prompt, so a vague request can be answered with "which document?". */
+export const CHAT_LIBRARY_TITLES = 20;

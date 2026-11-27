@@ -1,0 +1,27 @@
+<resources>
+    <string name="cd_back">Back</string>
+    <string name="cd_reset_zoom">Reset zoom</string>
+    <string name="cd_open_details">Open document details</string>
+    <string name="cd_previous_page">Previous page</string>
+    <string name="cd_next_page">Next page</string>
+    <string name="page_of">Page %1$d of %2$d</string>
+    <string name="page_only">Page %1$d</string>
+    <string name="page_counter">%1$d / %2$d</string>
+    <string name="cd_page_image">Page %1$d of the document</string>
+
+    <string name="downloading">Getting your document…</string>
+    <string name="viewer_error_title">Can\'t open this document</string>
+    <string name="viewer_error_deleted">This document was deleted.</string>
+    <string name="viewer_error_unreadable">This PDF can\'t be displayed.</string>
+    <string name="try_again">Try again</string>
+
+    <string name="cited_label">Cited in your answer</string>
+    <string name="search_label">From your search</string>
+    <string name="cited_title">%1$s · p.%2$d</string>
+    <string name="cited_for">For “%1$s”</string>
+    <string name="not_on_cited_page">This passage is on page %1$d.</string>
+    <string name="go_to_cited_page">Go to page %1$d</string>
+    <string name="back_to_answer">Back to answer</string>
+    <string name="back_to_results">Back to results</string>
+    <string name="doc_thumb_label">PDF</string>
+</resources>

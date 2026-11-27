@@ -1,12 +1,16 @@
 package com.besha.recallai.core.data.di
 
 import com.besha.recallai.core.data.auth.AuthRepositoryImpl
+import com.besha.recallai.core.data.chat.ChatRepositoryImpl
 import com.besha.recallai.core.data.document.DocumentRepositoryImpl
 import com.besha.recallai.core.data.onboarding.OnboardingRepositoryImpl
+import com.besha.recallai.core.data.pdf.PdfRepositoryImpl
 import com.besha.recallai.core.data.search.SearchRepositoryImpl
 import com.besha.recallai.core.domain.repository.AuthRepository
+import com.besha.recallai.core.domain.repository.ChatRepository
 import com.besha.recallai.core.domain.repository.DocumentRepository
 import com.besha.recallai.core.domain.repository.OnboardingRepository
+import com.besha.recallai.core.domain.repository.PdfRepository
 import com.besha.recallai.core.domain.repository.SearchRepository
 import dagger.Binds
 import dagger.Module
@@ -33,4 +37,12 @@ internal abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindSearchRepository(impl: SearchRepositoryImpl): SearchRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindChatRepository(impl: ChatRepositoryImpl): ChatRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPdfRepository(impl: PdfRepositoryImpl): PdfRepository
 }

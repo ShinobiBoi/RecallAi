@@ -54,7 +54,7 @@ import java.util.Locale
 
 @Composable
 internal fun SearchRoot(
-    onDocumentClick: (documentId: String) -> Unit,
+    onResultClick: (SearchResultTarget) -> Unit,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -63,7 +63,7 @@ internal fun SearchRoot(
     SearchScreen(
         state = state,
         onAction = viewModel::onAction,
-        onDocumentClick = onDocumentClick,
+        onResultClick = onResultClick,
     )
 }
 
@@ -72,7 +72,7 @@ internal fun SearchRoot(
 internal fun SearchScreen(
     state: SearchState,
     onAction: (SearchAction) -> Unit,
-    onDocumentClick: (documentId: String) -> Unit,
+    onResultClick: (SearchResultTarget) -> Unit,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val submit = {
@@ -136,7 +136,7 @@ internal fun SearchScreen(
                 .fillMaxWidth(),
         ) {
             if (state.isShowingResults) {
-                ResultsBody(state.results, onAction, onDocumentClick)
+                ResultsBody(state.results, onAction, onResultClick)
             } else {
                 RecentsBody(
                     recents = state.recentSearches,
@@ -207,7 +207,7 @@ private fun RecentsBody(
 private fun ResultsBody(
     results: SearchResults,
     onAction: (SearchAction) -> Unit,
-    onDocumentClick: (documentId: String) -> Unit,
+    onResultClick: (SearchResultTarget) -> Unit,
 ) {
     when (results) {
         SearchResults.Idle -> Unit
@@ -236,7 +236,7 @@ private fun ResultsBody(
                 )
             }
             results.groups.forEachIndexed { index, group ->
-                resultGroup(group, isFirst = index == 0, onDocumentClick = onDocumentClick)
+                resultGroup(group, isFirst = index == 0, onResultClick = onResultClick)
             }
         }
     }
@@ -245,7 +245,7 @@ private fun ResultsBody(
 private fun LazyListScope.resultGroup(
     group: SearchResultGroupUi,
     isFirst: Boolean,
-    onDocumentClick: (documentId: String) -> Unit,
+    onResultClick: (SearchResultTarget) -> Unit,
 ) {
     item(key = "header-${group.documentId}") {
         ResultGroupHeader(
@@ -258,7 +258,7 @@ private fun LazyListScope.resultGroup(
         PassageCard(
             passage = passage,
             documentTitle = group.title,
-            onClick = { onDocumentClick(passage.documentId) },
+            onClick = { onResultClick(SearchResultTarget(passage.documentId, passage.page, passage.snippet)) },
         )
     }
 }
@@ -321,7 +321,7 @@ private fun SearchRecentsPreview() {
         SearchScreen(
             state = SearchState(recentSearches = listOf("how to remember things longer", "deadlines in the strategy doc")),
             onAction = {},
-            onDocumentClick = {},
+            onResultClick = {},
         )
     }
 }
@@ -346,7 +346,7 @@ private fun SearchResultsPreview() {
                 ),
             ),
             onAction = {},
-            onDocumentClick = {},
+            onResultClick = {},
         )
     }
 }

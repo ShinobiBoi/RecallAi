@@ -23,6 +23,23 @@
 
     <string name="tab_summary">Summary</string>
     <string name="tab_details">Details</string>
+    <string name="tab_ask">Ask</string>
+
+    <!-- Ask tab (DetailAsk.html, M6) -->
+    <string name="ask_tab_title">Ask this document</string>
+    <plurals name="ask_tab_body">
+        <item quantity="one">Answers come only from this %1$d page, each with the page it came from.</item>
+        <item quantity="other">Answers come only from these %1$d pages, each with the page it came from.</item>
+    </plurals>
+    <string name="ask_tab_body_unknown_pages">Answers come only from this document, each with the page it came from.</string>
+    <string name="ask_tab_try_asking">Try asking</string>
+    <plurals name="ask_tab_continue">
+        <item quantity="one">Continue conversation (%1$d message)</item>
+        <item quantity="other">Continue conversation (%1$d messages)</item>
+    </plurals>
+    <string name="ask_tab_hint">Ask anything about this document</string>
+    <string name="ask_tab_answering">Answering…</string>
+    <string name="cd_send_question">Send question</string>
     <plurals name="page_count">
         <item quantity="one">%1$d page</item>
         <item quantity="other">%1$d pages</item>

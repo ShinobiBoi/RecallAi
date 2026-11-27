@@ -61,4 +61,11 @@
         <item quantity="other">%1$d hours ago</item>
     </plurals>
     <string name="time_yesterday">Yesterday</string>
+
+    <!-- Suggested questions (QuestionSuggestionText.kt, M6) -->
+    <string name="suggest_summarize">Summarize %1$s</string>
+    <string name="suggest_key_points">What are the key points of %1$s?</string>
+    <string name="suggest_compare">Compare %1$s with %2$s</string>
+    <string name="suggest_summarize_this">Summarize this document</string>
+    <string name="suggest_more_about">Tell me more about: %1$s</string>
 </resources>

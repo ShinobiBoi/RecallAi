@@ -1,0 +1,62 @@
+<resources>
+    <string name="ask_title">Ask</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_scope">Ask in: %1$s. Change</string>
+
+    <string name="scope_everything">Everything</string>
+    <string name="scope_sheet_title">Ask in</string>
+    <string name="scope_sheet_body">Choose what Recall is allowed to read for this question.</string>
+    <plurals name="scope_everything_caption">
+        <item quantity="one">Your %1$d document</item>
+        <item quantity="other">All %1$d documents in your library</item>
+    </plurals>
+    <plurals name="scope_pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <string name="scope_apply">Apply</string>
+
+    <string name="empty_title">Ask your second brain</string>
+    <string name="empty_body">Answers come only from what you\'ve saved, with the page for every claim.</string>
+    <string name="empty_document_title">Ask this document</string>
+    <string name="empty_document_body">Answers come only from this document, each with the page it came from.</string>
+    <string name="empty_no_documents">Add a PDF to your library, then ask about it here.</string>
+    <string name="suggested_label">Suggested for you</string>
+    <string name="try_asking_label">Try asking</string>
+    <string name="answering_from">Answering from %1$s</string>
+
+    <string name="input_hint_everything">Ask anything in your library</string>
+    <string name="input_hint_document">Ask anything about this document</string>
+    <string name="input_answering">Answering…</string>
+    <string name="cd_send">Send question</string>
+
+    <string name="recall_label">Recall</string>
+    <string name="finding_passages">Finding passages</string>
+    <plurals name="reading_passages">
+        <item quantity="one">Reading %1$d passage</item>
+        <item quantity="other">Reading %1$d passages</item>
+    </plurals>
+    <string name="sources_label">Sources</string>
+    <string name="citation_label">%1$s · p.%2$d</string>
+    <string name="cd_copy_answer">Copy answer</string>
+    <string name="cd_copied">Copied</string>
+    <string name="copy_sources_label">Sources:</string>
+    <string name="copy_source_line">[%1$d] %2$s, p.%3$d</string>
+    <string name="cd_citation">Source %1$d: %2$s, page %3$d. Open</string>
+
+    <string name="no_answer_title">No answer found in your documents</string>
+    <string name="no_answer_body_everything">Nothing in your library answers this. Recall won\'t guess from outside your documents.</string>
+    <string name="no_answer_body_document">Nothing in %1$s answers this. Recall won\'t guess from outside your documents.</string>
+    <string name="search_everything">Search everything instead</string>
+    <string name="add_document">Add a document that covers it</string>
+
+    <string name="failed_title">The answer didn\'t finish</string>
+    <string name="failed_body">Check your connection and try again.</string>
+    <string name="try_again">Try again</string>
+
+    <string name="new_chat">New chat</string>
+    <string name="new_chat_title">Start a new chat?</string>
+    <string name="new_chat_body">This deletes the conversation in %1$s. It can\'t be undone.</string>
+    <string name="new_chat_confirm">Delete and start over</string>
+    <string name="cancel">Cancel</string>
+</resources>

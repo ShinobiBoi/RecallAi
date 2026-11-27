@@ -13,7 +13,7 @@ import com.besha.recallai.core.model.DocumentStatus
 import com.besha.recallai.core.model.DocumentSummary
 import com.besha.recallai.core.model.KeyPoint
 import com.besha.recallai.core.model.RelativeTime
-import com.besha.recallai.core.model.SummarySegment
+import com.besha.recallai.core.model.MarkedSegment
 import com.besha.recallai.feature.detail.R
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -133,7 +133,7 @@ class DetailContentMapperTest {
         val summary = DocumentSummary("Spacing helps [1].", listOf(KeyPoint("Spacing", 12)))
         assertThat(document(DocumentStatus.READY, summary = summary).summaryUi()).isEqualTo(
             SummaryUi.Ready(
-                segments = listOf(SummarySegment.Text("Spacing helps "), SummarySegment.Marker(1), SummarySegment.Text(".")),
+                segments = listOf(MarkedSegment.Text("Spacing helps "), MarkedSegment.Marker(1), MarkedSegment.Text(".")),
                 keyPoints = summary.keyPoints,
             ),
         )

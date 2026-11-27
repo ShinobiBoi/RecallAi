@@ -123,6 +123,33 @@ object RecallIcons {
         strokeIcon("Clock", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 7v5l3 2")
     }
 
+    val ArrowUp: ImageVector by lazy {
+        strokeIcon("ArrowUp", "M12 19V5M6 11l6-6 6 6", strokeWidth = 2f)
+    }
+
+    val ChevronDown: ImageVector by lazy {
+        strokeIcon("ChevronDown", "M6 9l6 6 6-6")
+    }
+
+    /** Magnifier with a plus (`i-zoom`); the viewer uses it to reset the zoom. */
+    val Zoom: ImageVector by lazy {
+        strokeIcon("Zoom", "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z", "M20 20l-3.5-3.5M8 11h6M11 8v6")
+    }
+
+    /** Arrow out of a box (`i-link`): open somewhere else. */
+    val OpenExternal: ImageVector by lazy {
+        strokeIcon("OpenExternal", "M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4")
+    }
+
+    /** Two stacked pages (not in the design's set; drawn in the same 24 / 1.8 stroke style). */
+    val Copy: ImageVector by lazy {
+        strokeIcon(
+            "Copy",
+            "M9 8h10a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z",
+            "M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h3",
+        )
+    }
+
     val Trash: ImageVector by lazy {
         strokeIcon("Trash", "M4 7h16M9 7V4.5h6V7M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5L18 7M10 11v6M14 11v6")
     }

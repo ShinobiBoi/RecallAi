@@ -10,14 +10,21 @@ import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isTrue
 import com.besha.recallai.core.designsystem.util.UiText
+import com.besha.recallai.core.domain.usecase.GetQuestionSuggestionsUseCase
 import com.besha.recallai.core.domain.usecase.GetRelativeTimeUseCase
+import com.besha.recallai.core.domain.usecase.ObserveChatThreadUseCase
 import com.besha.recallai.core.domain.usecase.RetryProcessingUseCase
 import com.besha.recallai.core.domain.usecase.SyncProcessingUpdatesUseCase
 import com.besha.recallai.core.domain.util.DataError
 import com.besha.recallai.core.domain.util.Result
+import com.besha.recallai.core.model.ChatMessage
+import com.besha.recallai.core.model.ChatMessageStatus
+import com.besha.recallai.core.model.ChatRole
+import com.besha.recallai.core.model.ChatScope
 import com.besha.recallai.core.model.Document
 import com.besha.recallai.core.model.DocumentError
 import com.besha.recallai.core.model.DocumentStatus
+import com.besha.recallai.core.testing.FakeChatRepository
 import com.besha.recallai.core.testing.FakeDocumentRepository
 import com.besha.recallai.core.testing.MainDispatcherExtension
 import com.besha.recallai.feature.detail.domain.usecase.DeleteDocumentUseCase
@@ -49,6 +56,7 @@ class DetailViewModelTest {
     val mainDispatcher = MainDispatcherExtension()
 
     private val repository = FakeDocumentRepository()
+    private val chats = FakeChatRepository()
     private val clock = Clock.fixed(Instant.parse("2026-11-27T12:00:00Z"), ZoneOffset.UTC)
     private var savedState = SavedStateHandle(mapOf(DetailRoute.ARG_DOCUMENT_ID to "1"))
 
@@ -61,6 +69,8 @@ class DetailViewModelTest {
         deleteDocument = DeleteDocumentUseCase(repository),
         getRelativeTime = GetRelativeTimeUseCase(clock),
         getLocalDate = GetLocalDateUseCase(clock),
+        observeChatThread = ObserveChatThreadUseCase(chats),
+        getSuggestions = GetQuestionSuggestionsUseCase(),
     )
 
     private fun document(
@@ -255,6 +265,27 @@ class DetailViewModelTest {
             }
             assertThat(awaitItem()).isInstanceOf<DetailEvent.ShowMessage>()
             expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `the Ask tab counts the saved thread and clears its input once sent`() = runTest {
+        chats.setThread(
+            ChatScope.Document("1"),
+            listOf(
+                ChatMessage("m1", ChatRole.USER, "Why?", emptyList(), ChatMessageStatus.ANSWERED, 1),
+                ChatMessage("m2", ChatRole.ASSISTANT, "Because [1].", emptyList(), ChatMessageStatus.ANSWERED, 2),
+            ),
+        )
+        val viewModel = createViewModel()
+        viewModel.state.test {
+            repository.emitDocuments(listOf(document(status = DocumentStatus.READY)))
+            assertThat(expectMostRecentItem().chatMessageCount).isEqualTo(2)
+
+            viewModel.onAction(DetailAction.OnAskInputChange("What is spacing?"))
+            assertThat(expectMostRecentItem().askInput).isEqualTo("What is spacing?")
+            viewModel.onAction(DetailAction.OnAskSent)
+            assertThat(expectMostRecentItem().askInput).isEqualTo("")
         }
     }
 }
