@@ -32,6 +32,19 @@
     </plurals>
     <string name="time_yesterday">Yesterday</string>
 
+    <plurals name="documents_in_progress">
+        <item quantity="one">%1$d document in progress</item>
+        <item quantity="other">%1$d documents in progress</item>
+    </plurals>
+    <string name="section_processing">Processing</string>
+    <string name="section_needs_attention">Needs attention</string>
+    <string name="row_uploading">Uploading · %1$d%%</string>
+    <string name="row_extracting">Extracting text</string>
+    <string name="row_extracting_page">Extracting text · page %1$d of %2$d</string>
+    <string name="row_embedding">Embedding passages · %1$d%%</string>
+    <string name="row_summarizing">Summarizing</string>
+    <string name="cd_retry_document">Retry %1$s</string>
+
     <string name="empty_title">Your library is empty</string>
     <string name="empty_body">Add a PDF. Recall reads it so you can ask questions about it and search it by meaning.</string>
     <string name="empty_action">Add your first document</string>

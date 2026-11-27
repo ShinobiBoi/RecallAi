@@ -103,10 +103,31 @@ object RecallIcons {
         strokeIcon("Logout", "M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9", autoMirror = true)
     }
 
+    val Check: ImageVector by lazy {
+        strokeIcon("Check", "M5 12.5l4.5 4.5L19 7", strokeWidth = 2f)
+    }
+
+    val Close: ImageVector by lazy {
+        strokeIcon("Close", "M6 6l12 12M18 6L6 18", strokeWidth = 2f)
+    }
+
+    val Refresh: ImageVector by lazy {
+        strokeIcon("Refresh", "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7")
+    }
+
+    val Alert: ImageVector by lazy {
+        strokeIcon("Alert", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 7v6M12 16.5v.5")
+    }
+
     private const val EYE_OUTLINE = "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"
     private const val EYE_PUPIL = "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"
 
-    private fun strokeIcon(name: String, vararg paths: String, autoMirror: Boolean = false): ImageVector =
+    private fun strokeIcon(
+        name: String,
+        vararg paths: String,
+        autoMirror: Boolean = false,
+        strokeWidth: Float = 1.8f,
+    ): ImageVector =
         ImageVector.Builder(
             name = name,
             defaultWidth = 24.dp,
@@ -120,7 +141,7 @@ object RecallIcons {
                     pathData = PathParser().parsePathString(data).toNodes(),
                     fill = null,
                     stroke = SolidColor(Color.Black), // Tinted by Icon(); the color here is ignored.
-                    strokeLineWidth = 1.8f,
+                    strokeLineWidth = strokeWidth,
                     strokeLineCap = StrokeCap.Round,
                     strokeLineJoin = StrokeJoin.Round,
                 )

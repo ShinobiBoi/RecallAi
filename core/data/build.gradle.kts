@@ -40,6 +40,9 @@ dependencies {
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)
     implementation(libs.supabase.storage)
+    implementation(libs.supabase.realtime)
+    implementation(libs.supabase.functions)
+    implementation(libs.pdfbox.android)
     implementation(libs.ktor.client.okhttp)
 
     implementation(libs.androidx.room.runtime)

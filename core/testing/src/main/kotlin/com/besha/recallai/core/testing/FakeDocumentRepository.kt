@@ -8,8 +8,10 @@ import com.besha.recallai.core.domain.util.Result
 import com.besha.recallai.core.model.Document
 import com.besha.recallai.core.model.StagedPdf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.map
 
 class FakeDocumentRepository : DocumentRepository {
 
@@ -20,10 +22,12 @@ class FakeDocumentRepository : DocumentRepository {
     var stageResult: Result<StagedPdf, PdfImportError> =
         Result.Success(StagedPdf(id = "doc-1", fileName = "file.pdf", sizeBytes = 1_000, pageCount = 10))
     var startUploadResult: EmptyResult<DataError.Local> = Result.Success(Unit)
+    var retryResult: EmptyResult<DataError> = Result.Success(Unit)
 
     /** When set, refresh and stagePdf suspend until completed, so tests can observe loading states. */
     var refreshGate: CompletableDeferred<Unit>? = null
     var stageGate: CompletableDeferred<Unit>? = null
+    var retryGate: CompletableDeferred<Unit>? = null
 
     var refreshCalls = 0
         private set
@@ -32,10 +36,36 @@ class FakeDocumentRepository : DocumentRepository {
     val discarded = mutableListOf<StagedPdf>()
     var clearLocalDataCalls = 0
         private set
+    val retried = mutableListOf<String>()
+
+    /** True while a collector of [syncProcessingUpdates] is active. */
+    var isSyncing = false
+        private set
+    var syncStarts = 0
+        private set
 
     suspend fun emitDocuments(list: List<Document>) = documents.emit(list)
 
     override fun observeDocuments(): Flow<List<Document>> = documents
+
+    override fun observeDocument(id: String): Flow<Document?> =
+        documents.map { list -> list.firstOrNull { it.id == id } }
+
+    override suspend fun syncProcessingUpdates() {
+        syncStarts++
+        isSyncing = true
+        try {
+            awaitCancellation()
+        } finally {
+            isSyncing = false
+        }
+    }
+
+    override suspend fun retryProcessing(id: String): EmptyResult<DataError> {
+        retried += id
+        retryGate?.await()
+        return retryResult
+    }
 
     override suspend fun refresh(): EmptyResult<DataError.Network> {
         refreshCalls++

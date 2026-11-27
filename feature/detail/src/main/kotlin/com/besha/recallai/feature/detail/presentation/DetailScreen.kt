@@ -1,0 +1,432 @@
+package com.besha.recallai.feature.detail.presentation
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.besha.recallai.core.designsystem.components.DocumentStatusBadge
+import com.besha.recallai.core.designsystem.components.ProgressRing
+import com.besha.recallai.core.designsystem.components.RecallButton
+import com.besha.recallai.core.designsystem.components.RecallButtonStyle
+import com.besha.recallai.core.designsystem.components.SkeletonBlock
+import com.besha.recallai.core.designsystem.components.StageRow
+import com.besha.recallai.core.designsystem.components.StageState
+import com.besha.recallai.core.designsystem.theme.PillShape
+import com.besha.recallai.core.designsystem.theme.RecallIcons
+import com.besha.recallai.core.designsystem.theme.RecallTheme
+import com.besha.recallai.core.designsystem.util.ObserveAsEvents
+import com.besha.recallai.core.designsystem.util.UiText
+import com.besha.recallai.core.designsystem.util.toMessageUiText
+import com.besha.recallai.core.designsystem.util.toTitleUiText
+import com.besha.recallai.core.model.DocumentError
+import com.besha.recallai.core.model.DocumentStatus
+import com.besha.recallai.feature.detail.R
+import kotlinx.coroutines.launch
+import com.besha.recallai.core.designsystem.R as DesignSystemR
+
+@Composable
+internal fun DetailRoot(
+    onBack: () -> Unit,
+    viewModel: DetailViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    ObserveAsEvents(viewModel.events) { event ->
+        when (event) {
+            DetailEvent.DocumentGone -> onBack()
+            is DetailEvent.ShowMessage -> scope.launch {
+                snackbarHostState.showSnackbar(event.message.asString(context))
+            }
+        }
+    }
+
+    DetailScreen(
+        state = state,
+        onAction = viewModel::onAction,
+        onBack = onBack,
+        snackbarHostState = snackbarHostState,
+    )
+}
+
+/** M3 Detail: top bar + one of Loading / Processing / Failed / Ready. No tabs until M4. */
+@Composable
+internal fun DetailScreen(
+    state: DetailState,
+    onAction: (DetailAction) -> Unit,
+    onBack: () -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+) {
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { DetailTopBar(title = state.title, onBack = onBack) },
+    ) { innerPadding ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            when (val content = state.content) {
+                DetailContent.Loading -> LoadingBody()
+                is DetailContent.Processing -> ProcessingBody(content, onKeepBrowsing = onBack)
+                is DetailContent.Failed -> FailedBody(
+                    content = content,
+                    isRetrying = state.isRetrying,
+                    onRetry = { onAction(DetailAction.OnRetryClick) },
+                )
+                is DetailContent.Ready -> ReadyBody(content)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailTopBar(title: String, onBack: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
+            Icon(RecallIcons.Back, contentDescription = stringResource(R.string.cd_back))
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() },
+        )
+    }
+}
+
+@Composable
+private fun LoadingBody() {
+    Column(
+        modifier = Modifier.padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SkeletonBlock(
+            Modifier
+                .fillMaxWidth()
+                .height(220.dp),
+            shape = MaterialTheme.shapes.large,
+        )
+        SummaryPlaceholder()
+    }
+}
+
+/** DetailProcessing.html. */
+@Composable
+private fun ProcessingBody(content: DetailContent.Processing, onKeepBrowsing: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 20.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            StageCard {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    ProgressRing(percent = content.percent)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        DocumentStatusBadge(content.status)
+                        Text(
+                            text = stringResource(content.status.processingTitle()),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.processing_body),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                StageList(content.stages)
+            }
+            SummaryPlaceholder()
+        }
+        RecallButton(
+            text = stringResource(R.string.keep_browsing),
+            onClick = onKeepBrowsing,
+            style = RecallButtonStyle.Tonal,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+        )
+    }
+}
+
+/** DetailFailed.html, without "Replace file" and "Remove document" (delete arrives in M4). */
+@Composable
+private fun FailedBody(content: DetailContent.Failed, isRetrying: Boolean, onRetry: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 28.dp, bottom = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .background(colors.errorContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(RecallIcons.Alert, contentDescription = null, tint = colors.error, modifier = Modifier.size(32.dp))
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                DocumentStatusBadge(DocumentStatus.FAILED)
+                Text(
+                    text = content.error.toTitleUiText().asString(),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = colors.onSurface,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                Text(
+                    text = content.error.toMessageUiText().asString(),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = 300.dp),
+                )
+            }
+            StageCard(padding = 18) { StageList(content.stages, spacing = 14) }
+            Text(
+                text = stringResource(R.string.error_code, content.error.name),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.outline,
+            )
+        }
+        RecallButton(
+            text = stringResource(DesignSystemR.string.action_retry),
+            onClick = onRetry,
+            isLoading = isRetrying,
+            leadingIcon = RecallIcons.Refresh,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+        )
+    }
+}
+
+/** M3 placeholder for a Ready document; M4 replaces it with the Summary / Details tabs. */
+@Composable
+private fun ReadyBody(content: DetailContent.Ready) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        StageCard {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                DocumentStatusBadge(DocumentStatus.READY)
+                Text(
+                    text = stringResource(R.string.ready_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            StageList(content.stages)
+        }
+        Text(
+            text = stringResource(R.string.summary_placeholder).uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.outline,
+        )
+    }
+}
+
+@Composable
+private fun StageCard(padding: Int = 20, content: @Composable () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier.padding(padding.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) { content() }
+    }
+}
+
+@Composable
+private fun StageList(stages: List<StageUi>, spacing: Int = 16) {
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.dp)) {
+        stages.forEach { stage ->
+            StageRow(
+                number = stage.number,
+                title = stage.title.asString(),
+                state = stage.state,
+                detail = stage.detail?.asString(),
+                trailing = stage.trailing?.asString(),
+                progress = stage.progress,
+            )
+        }
+    }
+}
+
+/** "Summary will appear here" with skeleton lines and tags, as in DetailProcessing.html. */
+@Composable
+private fun SummaryPlaceholder() {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = stringResource(R.string.summary_placeholder).uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.outline,
+        )
+        listOf(1f, 0.92f, 0.78f).forEach { fraction ->
+            SkeletonBlock(
+                Modifier
+                    .fillMaxWidth(fraction)
+                    .height(14.dp),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            listOf(84, 64, 96).forEach { width ->
+                SkeletonBlock(Modifier.size(width = width.dp, height = 28.dp), shape = PillShape)
+            }
+        }
+    }
+}
+
+private fun DocumentStatus.processingTitle(): Int = when (this) {
+    DocumentStatus.UPLOADING -> R.string.processing_uploading_title
+    DocumentStatus.EMBEDDING -> R.string.processing_embedding_title
+    DocumentStatus.SUMMARIZING -> R.string.processing_summarizing_title
+    else -> R.string.processing_extracting_title
+}
+
+private fun previewStage(number: Int, title: String, state: StageState, detail: String? = null, trailing: String? = null, progress: Float? = null) =
+    StageUi(
+        number = number,
+        title = UiText.DynamicString(title),
+        state = state,
+        detail = detail?.let(UiText::DynamicString),
+        trailing = trailing?.let(UiText::DynamicString),
+        progress = progress,
+    )
+
+@Composable
+private fun DetailPreview(state: DetailState) {
+    RecallTheme {
+        DetailScreen(state = state, onAction = {}, onBack = {})
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun DetailProcessingPreview() {
+    DetailPreview(
+        DetailState(
+            title = "Learning Science — Ch. 3–6",
+            content = DetailContent.Processing(
+                status = DocumentStatus.EMBEDDING,
+                percent = 62,
+                stages = listOf(
+                    previewStage(1, "Extracting text", StageState.Done, "48 of 48 pages", "Done"),
+                    previewStage(2, "Embedding passages", StageState.Active, "30 of 48 pages indexed", "Now", 0.62f),
+                ),
+            ),
+        ),
+    )
+}
+
+@PreviewLightDark
+@Composable
+private fun DetailFailedPreview() {
+    DetailPreview(
+        DetailState(
+            title = "Annual Report 2025",
+            content = DetailContent.Failed(
+                error = DocumentError.PDF_LOCKED,
+                stages = listOf(
+                    previewStage(1, "Extracting text", StageState.Failed, "Stopped"),
+                    previewStage(2, "Embedding passages", StageState.Skipped, trailing = "Skipped"),
+                ),
+            ),
+        ),
+    )
+}
+
+@PreviewLightDark
+@Composable
+private fun DetailReadyPreview() {
+    DetailPreview(
+        DetailState(
+            title = "Q3 Product Strategy",
+            content = DetailContent.Ready(
+                stages = listOf(
+                    previewStage(1, "Extracting text", StageState.Done, "22 of 22 pages", "Done"),
+                    previewStage(2, "Embedding passages", StageState.Done, trailing = "Done"),
+                ),
+            ),
+        ),
+    )
+}
+
+@PreviewLightDark
+@Composable
+private fun DetailLoadingPreview() {
+    DetailPreview(DetailState())
+}

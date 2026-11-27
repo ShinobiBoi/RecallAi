@@ -14,6 +14,21 @@ interface DocumentRepository {
     /** The signed-in user's documents, newest first. */
     fun observeDocuments(): Flow<List<Document>>
 
+    /** One document of the signed-in user, or null when it doesn't exist (deleted, signed out). */
+    fun observeDocument(id: String): Flow<Document?>
+
+    /**
+     * Keeps the cache live while any document is processing: listens to server changes (Realtime) and
+     * falls back to polling. Suspends until cancelled; collect it while a screen showing documents is visible.
+     */
+    suspend fun syncProcessingUpdates()
+
+    /**
+     * Restarts a failed (or stuck) document: re-runs the upload if the server never got the file,
+     * otherwise processing from text extraction.
+     */
+    suspend fun retryProcessing(id: String): EmptyResult<DataError>
+
     /** Pulls the user's documents from the server into the cache. */
     suspend fun refresh(): EmptyResult<DataError.Network>
 

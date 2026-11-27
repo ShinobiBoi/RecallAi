@@ -30,6 +30,8 @@ import androidx.navigation.compose.rememberNavController
 import com.besha.recallai.R
 import com.besha.recallai.core.designsystem.components.EmptyPlaceholder
 import com.besha.recallai.core.designsystem.theme.RecallIcons
+import com.besha.recallai.feature.detail.presentation.DetailRoute
+import com.besha.recallai.feature.detail.presentation.detailGraph
 import com.besha.recallai.feature.library.presentation.LibraryRoute
 import com.besha.recallai.feature.library.presentation.libraryGraph
 import com.besha.recallai.feature.profile.presentation.ProfileRoute
@@ -55,15 +57,22 @@ fun MainScaffold(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+    val isSelected: (TopLevelTab) -> Boolean = { tab ->
+        currentDestination?.hierarchy?.any { it.hasRoute(tab.routeClass) } == true
+    }
+    // Pushed screens such as Detail cover the whole window, like the design (no nav bar there).
+    val showNavigationBar = currentDestination == null || TopLevelTab.entries.any(isSelected)
 
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            RecallNavigationBar(
-                isSelected = { tab -> currentDestination?.hierarchy?.any { it.hasRoute(tab.routeClass) } == true },
-                onSelect = { tab -> navController.navigateToTab(tab) },
-            )
+            if (showNavigationBar) {
+                RecallNavigationBar(
+                    isSelected = isSelected,
+                    onSelect = { tab -> navController.navigateToTab(tab) },
+                )
+            }
         },
     ) { innerPadding ->
         NavHost(
@@ -74,7 +83,11 @@ fun MainScaffold(modifier: Modifier = Modifier) {
             libraryGraph(
                 onSearchClick = { navController.navigateToTab(TopLevelTab.Search) },
                 onProfileClick = { navController.navigateToTab(TopLevelTab.Profile) },
+                onDocumentClick = { documentId ->
+                    navController.navigate(DetailRoute(documentId)) { launchSingleTop = true }
+                },
             )
+            detailGraph(onBack = { navController.popBackStack() })
             composable<SearchRoute> {
                 EmptyPlaceholder(
                     icon = RecallIcons.Search,

@@ -1,5 +1,6 @@
 package com.besha.recallai.core.data.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -23,4 +24,6 @@ internal data class DocumentEntity(
     val createdAtMillis: Long,
     /** True until the upload worker has created the server row; refresh never deletes these. */
     val isLocalOnly: Boolean,
+    /** Pages the server has chunked + embedded (added in schema v2). */
+    @ColumnInfo(defaultValue = "0") val processedPages: Int = 0,
 )

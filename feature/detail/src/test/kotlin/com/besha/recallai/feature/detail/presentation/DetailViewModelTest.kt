@@ -1,0 +1,154 @@
+package com.besha.recallai.feature.detail.presentation
+
+import androidx.lifecycle.SavedStateHandle
+import app.cash.turbine.test
+import assertk.assertThat
+import assertk.assertions.containsExactly
+import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
+import assertk.assertions.isInstanceOf
+import assertk.assertions.isTrue
+import com.besha.recallai.core.designsystem.util.UiText
+import com.besha.recallai.core.domain.usecase.RetryProcessingUseCase
+import com.besha.recallai.core.domain.usecase.SyncProcessingUpdatesUseCase
+import com.besha.recallai.core.domain.util.DataError
+import com.besha.recallai.core.domain.util.Result
+import com.besha.recallai.core.model.Document
+import com.besha.recallai.core.model.DocumentError
+import com.besha.recallai.core.model.DocumentStatus
+import com.besha.recallai.core.testing.FakeDocumentRepository
+import com.besha.recallai.core.testing.MainDispatcherExtension
+import com.besha.recallai.feature.detail.domain.usecase.ObserveDocumentUseCase
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
+import com.besha.recallai.core.designsystem.R as DesignSystemR
+
+/*
+ * Break vectors: the document appearing late (session restore) or never, being deleted while open,
+ * processing → ready live, other documents changing, a double Retry tap, a Retry that fails, and live
+ * sync only while the state is observed.
+ */
+class DetailViewModelTest {
+
+    @JvmField
+    @RegisterExtension
+    val mainDispatcher = MainDispatcherExtension()
+
+    private val repository = FakeDocumentRepository()
+
+    private fun createViewModel(id: String = "1") = DetailViewModel(
+        savedStateHandle = SavedStateHandle(mapOf(DetailRoute.ARG_DOCUMENT_ID to id)),
+        observeDocument = ObserveDocumentUseCase(repository),
+        retryProcessing = RetryProcessingUseCase(repository),
+        syncProcessingUpdates = SyncProcessingUpdatesUseCase(repository),
+    )
+
+    private fun document(
+        id: String = "1",
+        status: DocumentStatus,
+        progress: Int = 0,
+        error: DocumentError? = null,
+    ) = Document(
+        id = id,
+        title = "Doc $id",
+        fileName = "$id.pdf",
+        sizeBytes = 1,
+        pageCount = 10,
+        status = status,
+        progress = progress,
+        createdAtMillis = 0,
+        error = error,
+    )
+
+    @Test
+    fun `shows loading until the document is cached, then follows it to ready`() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.state.test {
+            assertThat(awaitItem().content).isEqualTo(DetailContent.Loading)
+
+            repository.emitDocuments(listOf(document(status = DocumentStatus.EMBEDDING, progress = 40)))
+            val processing = awaitItem()
+            assertThat(processing.title).isEqualTo("Doc 1")
+            assertThat((processing.content as DetailContent.Processing).percent).isEqualTo(40)
+
+            repository.emitDocuments(listOf(document(status = DocumentStatus.READY)))
+            assertThat(awaitItem().content).isInstanceOf<DetailContent.Ready>()
+        }
+    }
+
+    @Test
+    fun `a document that never appears does not close the screen`() = runTest {
+        val viewModel = createViewModel(id = "missing")
+
+        viewModel.events.test {
+            viewModel.state.test {
+                repository.emitDocuments(listOf(document(id = "other", status = DocumentStatus.READY)))
+                assertThat(expectMostRecentItem().content).isEqualTo(DetailContent.Loading)
+            }
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `deleting the open document closes the screen once`() = runTest {
+        repository.emitDocuments(listOf(document(status = DocumentStatus.READY)))
+        val viewModel = createViewModel()
+
+        viewModel.events.test {
+            viewModel.state.test {
+                expectMostRecentItem()
+                repository.emitDocuments(emptyList())
+                repository.emitDocuments(emptyList())
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertThat(awaitItem()).isEqualTo(DetailEvent.DocumentGone)
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `a second retry tap while the first is running is ignored`() = runTest {
+        repository.retryGate = CompletableDeferred()
+        repository.emitDocuments(listOf(document(status = DocumentStatus.FAILED, error = DocumentError.NO_TEXT)))
+        val viewModel = createViewModel()
+
+        viewModel.state.test {
+            viewModel.onAction(DetailAction.OnRetryClick)
+            viewModel.onAction(DetailAction.OnRetryClick)
+            assertThat(repository.retried).containsExactly("1")
+            assertThat(expectMostRecentItem().isRetrying).isTrue()
+
+            repository.retryGate!!.complete(Unit)
+            assertThat(awaitItem().isRetrying).isFalse()
+        }
+    }
+
+    @Test
+    fun `a failed retry shows a message`() = runTest {
+        repository.retryResult = Result.Error(DataError.Network.SERVER_ERROR)
+        repository.emitDocuments(listOf(document(status = DocumentStatus.FAILED, error = DocumentError.EMBED_FAILED)))
+        val viewModel = createViewModel()
+
+        viewModel.events.test {
+            viewModel.onAction(DetailAction.OnRetryClick)
+            val event = awaitItem() as DetailEvent.ShowMessage
+            assertThat(event.message).isEqualTo(UiText.StringResource(DesignSystemR.string.error_server))
+        }
+    }
+
+    @Test
+    fun `live sync runs only while the state is observed`() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.state.test {
+            awaitItem()
+            assertThat(repository.isSyncing).isTrue()
+        }
+        advanceTimeBy(5_001)
+        assertThat(repository.isSyncing).isFalse()
+    }
+}

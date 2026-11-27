@@ -1,0 +1,27 @@
+<resources>
+    <string name="cd_back">Back</string>
+
+    <string name="processing_uploading_title">Uploading your document</string>
+    <string name="processing_extracting_title">Reading your document</string>
+    <string name="processing_embedding_title">Indexing your document</string>
+    <string name="processing_summarizing_title">Summarizing your document</string>
+    <string name="processing_body">You can leave this screen. Processing continues in the background.</string>
+    <string name="keep_browsing">Keep browsing library</string>
+    <string name="summary_placeholder">Summary will appear here</string>
+
+    <string name="stage_now">Now</string>
+    <string name="stage_done">Done</string>
+    <string name="stage_waiting">Waiting</string>
+    <string name="stage_skipped">Skipped</string>
+    <string name="stage_extract_pages_done">%1$d of %2$d pages</string>
+    <string name="stage_extract_page">Page %1$d of %2$d</string>
+    <string name="stage_extract_percent">%1$d%%</string>
+    <string name="stage_embed_pages">%1$d of %2$d pages indexed</string>
+    <string name="stage_embed_percent">%1$d%%</string>
+    <string name="stage_stopped">Stopped</string>
+    <string name="stage_stopped_after_page">Stopped after page %1$d</string>
+
+    <string name="ready_body">Recall has read and indexed this document.</string>
+
+    <string name="error_code">Error: %1$s</string>
+</resources>

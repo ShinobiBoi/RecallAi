@@ -6,12 +6,20 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object LibraryRoute
 
-/** The Library tab. Search and Profile are other tabs, so :app wires these callbacks to tab switches. */
+/**
+ * The Library tab. Search and Profile are other tabs, so :app wires those callbacks to tab switches;
+ * [onDocumentClick] opens the Detail screen (another feature), also wired in :app.
+ */
 fun NavGraphBuilder.libraryGraph(
     onSearchClick: () -> Unit,
     onProfileClick: () -> Unit,
+    onDocumentClick: (documentId: String) -> Unit,
 ) {
     composable<LibraryRoute> {
-        LibraryRoot(onSearchClick = onSearchClick, onProfileClick = onProfileClick)
+        LibraryRoot(
+            onSearchClick = onSearchClick,
+            onProfileClick = onProfileClick,
+            onDocumentClick = onDocumentClick,
+        )
     }
 }

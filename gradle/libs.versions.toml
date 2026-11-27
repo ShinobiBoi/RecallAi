@@ -23,6 +23,8 @@ ktor = "3.2.3"
 room = "2.8.5"
 work = "2.11.2"
 desugarJdkLibs = "2.1.5"
+# PdfBox port for Android (text extraction in the processing worker).
+pdfboxAndroid = "2.0.27.0"
 junit5 = "5.13.4"
 assertk = "0.28.1"
 turbine = "1.2.1"
@@ -67,6 +69,9 @@ supabase-bom = { group = "io.github.jan-tennert.supabase", name = "bom", version
 supabase-auth = { group = "io.github.jan-tennert.supabase", name = "auth-kt" }
 supabase-postgrest = { group = "io.github.jan-tennert.supabase", name = "postgrest-kt" }
 supabase-storage = { group = "io.github.jan-tennert.supabase", name = "storage-kt" }
+supabase-realtime = { group = "io.github.jan-tennert.supabase", name = "realtime-kt" }
+supabase-functions = { group = "io.github.jan-tennert.supabase", name = "functions-kt" }
+pdfbox-android = { group = "com.tom-roush", name = "pdfbox-android", version.ref = "pdfboxAndroid" }
 ktor-client-okhttp = { group = "io.ktor", name = "ktor-client-okhttp", version.ref = "ktor" }
 
 junit5-bom = { group = "org.junit", name = "junit-bom", version.ref = "junit5" }

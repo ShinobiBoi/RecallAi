@@ -11,6 +11,10 @@ data class Document(
     /** 0–100 for the current stage (upload progress while [DocumentStatus.UPLOADING]). */
     val progress: Int,
     val createdAtMillis: Long,
+    /** Why processing stopped; set only while [status] is [DocumentStatus.FAILED]. */
+    val error: DocumentError? = null,
+    /** Pages already chunked and embedded by the server (the resume point for processing). */
+    val processedPages: Int = 0,
 )
 
 /** Pipeline stages, in order. Matches the `documents.status` check constraint in Supabase. */

@@ -5,9 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.besha.recallai.core.designsystem.util.initialGrapheme
 import com.besha.recallai.core.designsystem.util.toUiText
 import com.besha.recallai.core.domain.usecase.ObserveAuthStateUseCase
+import com.besha.recallai.core.domain.usecase.RetryProcessingUseCase
+import com.besha.recallai.core.domain.usecase.SyncProcessingUpdatesUseCase
+import com.besha.recallai.core.domain.util.whileCollected
 import com.besha.recallai.core.domain.util.onFailure
 import com.besha.recallai.core.model.AuthState
 import com.besha.recallai.core.model.Document
+import com.besha.recallai.core.model.DocumentStatus
 import com.besha.recallai.core.model.User
 import com.besha.recallai.feature.library.domain.usecase.GetRelativeTimeUseCase
 import com.besha.recallai.feature.library.domain.usecase.GetTimeOfDayUseCase
@@ -39,6 +43,8 @@ internal class LibraryViewModel @Inject constructor(
     observeDocuments: ObserveDocumentsUseCase,
     private val refreshDocuments: RefreshDocumentsUseCase,
     private val uploadPdf: UploadPdfUseCase,
+    private val retryProcessing: RetryProcessingUseCase,
+    private val syncProcessingUpdates: SyncProcessingUpdatesUseCase,
     private val getRelativeTime: GetRelativeTimeUseCase,
     private val getTimeOfDay: GetTimeOfDayUseCase,
 ) : ViewModel() {
@@ -49,6 +55,7 @@ internal class LibraryViewModel @Inject constructor(
         val isRefreshing: Boolean = false,
         val isAddSheetOpen: Boolean = false,
         val isImporting: Boolean = false,
+        val retryingIds: Set<String> = emptySet(),
     )
 
     private val flags = MutableStateFlow(UiFlags())
@@ -60,17 +67,23 @@ internal class LibraryViewModel @Inject constructor(
 
     val state: StateFlow<LibraryState> = combine(observeAuthState(), documents, flags) { auth, docs, ui ->
         val user = (auth as? AuthState.SignedIn)?.user
+        val rows = docs.orEmpty().map { it.toUi(isRetrying = it.id in ui.retryingIds) }
         LibraryState(
             timeOfDay = getTimeOfDay(),
             firstName = user?.firstName(),
             avatarInitial = user?.avatarInitial().orEmpty(),
-            documents = docs.orEmpty().map { it.toUi() },
+            processing = rows.filter { it.status.isInProgress },
+            needsAttention = rows.filter { it.status == DocumentStatus.FAILED },
+            recent = rows.filter { it.status == DocumentStatus.READY },
             isLoading = docs == null || (docs.isEmpty() && !ui.hasRefreshedOnce),
             isRefreshing = ui.isRefreshing,
             isAddSheetOpen = ui.isAddSheetOpen,
             isImporting = ui.isImporting,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryState())
+    }
+        // Live processing status only while the screen observes the state.
+        .whileCollected { syncProcessingUpdates() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryState())
 
     private val _events = Channel<LibraryEvent>()
     val events = _events.receiveAsFlow()
@@ -85,6 +98,17 @@ internal class LibraryViewModel @Inject constructor(
             LibraryAction.OnAddClick -> flags.update { it.copy(isAddSheetOpen = true) }
             LibraryAction.OnAddSheetDismiss -> flags.update { it.copy(isAddSheetOpen = false) }
             is LibraryAction.OnPdfPicked -> import(action.uri)
+            is LibraryAction.OnRetryClick -> retry(action.documentId)
+        }
+    }
+
+    private fun retry(documentId: String) {
+        if (documentId in flags.value.retryingIds) return
+        flags.update { it.copy(retryingIds = it.retryingIds + documentId) }
+        viewModelScope.launch {
+            val result = retryProcessing(documentId)
+            flags.update { it.copy(retryingIds = it.retryingIds - documentId) }
+            result.onFailure { error -> _events.send(LibraryEvent.ShowMessage(error.toUiText())) }
         }
     }
 
@@ -110,13 +134,15 @@ internal class LibraryViewModel @Inject constructor(
         }
     }
 
-    private fun Document.toUi() = DocumentUi(
+    private fun Document.toUi(isRetrying: Boolean) = DocumentUi(
         id = id,
         title = title,
         pageCount = pageCount,
         addedAt = getRelativeTime(createdAtMillis),
         status = status,
         progress = if (status.isInProgress) progress / 100f else null,
+        statusLine = statusLine(),
+        isRetrying = isRetrying,
     )
 
     private fun User.firstName(): String? =

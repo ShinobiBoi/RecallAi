@@ -10,11 +10,14 @@ import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.besha.recallai.core.designsystem.util.UiText
 import com.besha.recallai.core.domain.usecase.ObserveAuthStateUseCase
+import com.besha.recallai.core.domain.usecase.RetryProcessingUseCase
+import com.besha.recallai.core.domain.usecase.SyncProcessingUpdatesUseCase
 import com.besha.recallai.core.domain.util.DataError
 import com.besha.recallai.core.domain.util.PdfImportError
 import com.besha.recallai.core.domain.util.Result
 import com.besha.recallai.core.model.AuthState
 import com.besha.recallai.core.model.Document
+import com.besha.recallai.core.model.DocumentError
 import com.besha.recallai.core.model.DocumentStatus
 import com.besha.recallai.core.model.User
 import com.besha.recallai.core.testing.FakeAuthRepository
@@ -29,6 +32,7 @@ import com.besha.recallai.feature.library.domain.usecase.ObserveDocumentsUseCase
 import com.besha.recallai.feature.library.domain.usecase.RefreshDocumentsUseCase
 import com.besha.recallai.feature.library.domain.usecase.UploadPdfUseCase
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -43,6 +47,8 @@ import com.besha.recallai.core.designsystem.R as DesignSystemR
  * Break vectors: the cache emitting before / after the first refresh (skeleton must not flash to
  * "empty"), a failed refresh with and without cached rows, a double pick or double pull while busy,
  * every import error reaching the user, names that are blank, emoji-led or multi-word.
+ * M3: every status landing in exactly one section, a failed row without an error code, a double
+ * Retry tap, a Retry that fails, and live sync running only while the screen observes the state.
  */
 class LibraryViewModelTest {
 
@@ -63,19 +69,28 @@ class LibraryViewModelTest {
         observeDocuments = ObserveDocumentsUseCase(documents),
         refreshDocuments = RefreshDocumentsUseCase(documents),
         uploadPdf = UploadPdfUseCase(documents),
+        retryProcessing = RetryProcessingUseCase(documents),
+        syncProcessingUpdates = SyncProcessingUpdatesUseCase(documents),
         getRelativeTime = GetRelativeTimeUseCase(clock),
         getTimeOfDay = GetTimeOfDayUseCase(clock),
     )
 
-    private fun document(id: String, status: DocumentStatus = DocumentStatus.READY, progress: Int = 0) = Document(
+    private fun document(
+        id: String,
+        status: DocumentStatus = DocumentStatus.READY,
+        progress: Int = 0,
+        error: DocumentError? = null,
+        pageCount: Int? = 12,
+    ) = Document(
         id = id,
         title = "Doc $id",
         fileName = "$id.pdf",
         sizeBytes = 1_000,
-        pageCount = 12,
+        pageCount = pageCount,
         status = status,
         progress = progress,
         createdAtMillis = now.toEpochMilli(),
+        error = error,
     )
 
     @Test
@@ -107,8 +122,18 @@ class LibraryViewModelTest {
             )
             val state = expectMostRecentItem()
             assertThat(state.isLoading).isFalse()
-            assertThat(state.documents).containsExactly(
-                DocumentUi("1", "Doc 1", 12, RelativeTime.JustNow, DocumentStatus.UPLOADING, 0.4f),
+            assertThat(state.processing).containsExactly(
+                DocumentUi(
+                    id = "1",
+                    title = "Doc 1",
+                    pageCount = 12,
+                    addedAt = RelativeTime.JustNow,
+                    status = DocumentStatus.UPLOADING,
+                    progress = 0.4f,
+                    statusLine = UiText.StringResource(R.string.row_uploading, arrayOf(40)),
+                ),
+            )
+            assertThat(state.recent).containsExactly(
                 DocumentUi("2", "Doc 2", 12, RelativeTime.JustNow, DocumentStatus.READY, null),
             )
         }
@@ -127,7 +152,7 @@ class LibraryViewModelTest {
         }
         viewModel.state.test {
             val state = expectMostRecentItem()
-            assertThat(state.documents).hasSize(1)
+            assertThat(state.recent).hasSize(1)
             assertThat(state.isRefreshing).isFalse()
         }
     }
@@ -248,5 +273,95 @@ class LibraryViewModelTest {
             assertThat(state.firstName).isNull()
             assertThat(state.avatarInitial).isEqualTo("")
         }
+    }
+
+    @Test
+    fun `every status lands in exactly one section`() = runTest {
+        documents.emitDocuments(
+            listOf(
+                document("up", DocumentStatus.UPLOADING),
+                document("ex", DocumentStatus.EXTRACTING),
+                document("em", DocumentStatus.EMBEDDING),
+                document("su", DocumentStatus.SUMMARIZING),
+                document("ok", DocumentStatus.READY),
+                document("ko", DocumentStatus.FAILED, error = DocumentError.NO_TEXT),
+            ),
+        )
+        val viewModel = createViewModel()
+
+        viewModel.state.test {
+            val state = expectMostRecentItem()
+            assertThat(state.processing.map { it.id }).containsExactly("up", "ex", "em", "su")
+            assertThat(state.needsAttention.map { it.id }).containsExactly("ko")
+            assertThat(state.recent.map { it.id }).containsExactly("ok")
+            assertThat(state.isEmpty).isFalse()
+        }
+    }
+
+    @Test
+    fun `failed rows show the short reason, unknown when the code is missing`() = runTest {
+        documents.emitDocuments(
+            listOf(
+                document("a", DocumentStatus.FAILED, error = DocumentError.PDF_LOCKED),
+                document("b", DocumentStatus.FAILED, error = null),
+            ),
+        )
+        val viewModel = createViewModel()
+
+        viewModel.state.test {
+            val rows = expectMostRecentItem().needsAttention
+            assertThat(rows[0].statusLine).isEqualTo(UiText.StringResource(DesignSystemR.string.doc_error_locked_short))
+            assertThat(rows[1].statusLine).isEqualTo(UiText.StringResource(DesignSystemR.string.doc_error_unknown_short))
+            assertThat(rows[0].progress).isNull()
+        }
+    }
+
+    @Test
+    fun `a second retry tap while the first is running is ignored`() = runTest {
+        documents.retryGate = CompletableDeferred()
+        documents.emitDocuments(listOf(document("1", DocumentStatus.FAILED, error = DocumentError.EMBED_FAILED)))
+        val viewModel = createViewModel()
+
+        viewModel.state.test {
+            viewModel.onAction(LibraryAction.OnRetryClick("1"))
+            viewModel.onAction(LibraryAction.OnRetryClick("1"))
+            assertThat(documents.retried).containsExactly("1")
+            assertThat(expectMostRecentItem().needsAttention.single().isRetrying).isTrue()
+
+            documents.retryGate!!.complete(Unit)
+            assertThat(awaitItem().needsAttention.single().isRetrying).isFalse()
+        }
+    }
+
+    @Test
+    fun `a failed retry shows a message and clears the spinner`() = runTest {
+        documents.retryResult = Result.Error(DataError.Network.NO_INTERNET)
+        documents.emitDocuments(listOf(document("1", DocumentStatus.FAILED, error = DocumentError.EMBED_FAILED)))
+        val viewModel = createViewModel()
+
+        viewModel.events.test {
+            viewModel.onAction(LibraryAction.OnRetryClick("1"))
+            val event = awaitItem() as LibraryEvent.ShowMessage
+            assertThat(event.message).isEqualTo(UiText.StringResource(DesignSystemR.string.error_no_internet))
+        }
+        viewModel.state.test {
+            assertThat(expectMostRecentItem().needsAttention.single().isRetrying).isFalse()
+        }
+    }
+
+    @Test
+    fun `live sync runs only while the state is observed`() = runTest {
+        documents.emitDocuments(emptyList())
+        val viewModel = createViewModel()
+        assertThat(documents.isSyncing).isFalse()
+
+        viewModel.state.test {
+            expectMostRecentItem()
+            assertThat(documents.isSyncing).isTrue()
+        }
+        // WhileSubscribed(5_000): sync stops after the grace period.
+        advanceTimeBy(5_001)
+        assertThat(documents.isSyncing).isFalse()
+        assertThat(documents.syncStarts).isEqualTo(1)
     }
 }

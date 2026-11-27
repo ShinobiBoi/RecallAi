@@ -35,13 +35,24 @@ fun DocThumb(
     height: Dp = 68.dp,
     cornerRadius: Dp = 12.dp,
     muted: Boolean = false,
+    isError: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
+    val container = when {
+        isError -> colors.errorContainer
+        muted -> colors.surfaceContainerHighest
+        else -> colors.primaryContainer
+    }
+    val content = when {
+        isError -> colors.error
+        muted -> colors.onSurfaceVariant
+        else -> colors.onPrimaryContainer
+    }
     Box(
         modifier = modifier
             .size(width, height)
             .background(
-                color = if (muted) colors.surfaceContainerHighest else colors.primaryContainer,
+                color = container,
                 shape = RoundedCornerShape(cornerRadius),
             ),
         contentAlignment = Alignment.Center,
@@ -51,7 +62,7 @@ fun DocThumb(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.04.em,
-            color = if (muted) colors.onSurfaceVariant else colors.onPrimaryContainer,
+            color = content,
         )
     }
 }

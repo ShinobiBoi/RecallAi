@@ -30,3 +30,21 @@ internal fun planRefresh(local: List<DocumentEntity>, server: List<DocumentEntit
     }
     return RefreshPlan(upserts = upserts, deleteIds = deleteIds)
 }
+
+/**
+ * One server change (a Realtime update) applied to the cached row: the same "server wins unless it still
+ * says uploading" rule as [planRefresh]. Identity and timestamps stay local, because a Realtime record's
+ * format may differ from Postgrest's.
+ */
+internal fun mergeServerChange(local: DocumentEntity, server: DocumentEntity): DocumentEntity {
+    if (server.status == DocumentStatus.UPLOADING.wireName) return local
+    return local.copy(
+        title = server.title,
+        pageCount = server.pageCount ?: local.pageCount,
+        status = server.status,
+        progress = server.progress,
+        error = server.error,
+        processedPages = server.processedPages,
+        isLocalOnly = false,
+    )
+}

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import com.besha.recallai.core.data.document.mergeServerChange
 import com.besha.recallai.core.data.document.planRefresh
 import kotlinx.coroutines.flow.Flow
 
@@ -19,6 +20,9 @@ internal interface DocumentDao {
     @Query("SELECT * FROM documents WHERE id = :id")
     suspend fun getById(id: String): DocumentEntity?
 
+    @Query("SELECT * FROM documents WHERE id = :id AND userId = :userId")
+    fun observeById(id: String, userId: String): Flow<DocumentEntity?>
+
     @Upsert
     suspend fun upsert(entity: DocumentEntity)
 
@@ -30,6 +34,19 @@ internal interface DocumentDao {
 
     @Query("UPDATE documents SET status = :status, progress = :progress, error = :error WHERE id = :id")
     suspend fun updateStatus(id: String, status: String, progress: Int, error: String?)
+
+    @Query(
+        "UPDATE documents SET status = :status, progress = :progress, processedPages = :processedPages, " +
+            "error = NULL WHERE id = :id",
+    )
+    suspend fun updateProcessing(id: String, status: String, progress: Int, processedPages: Int)
+
+    /** Applies one server change (Realtime) with the same rule as [replaceFromServer]. */
+    @Transaction
+    suspend fun applyServerChange(server: DocumentEntity) {
+        val local = getById(server.id) ?: return // a new row: the caller refreshes instead
+        upsert(mergeServerChange(local = local, server = server))
+    }
 
     @Query("UPDATE documents SET isLocalOnly = 0 WHERE id = :id")
     suspend fun markOnServer(id: String)

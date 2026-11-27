@@ -36,6 +36,7 @@ dependencies {
     implementation(projects.feature.onboarding)
     implementation(projects.feature.profile)
     implementation(projects.feature.library)
+    implementation(projects.feature.detail)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

@@ -10,7 +10,12 @@ internal data class LibraryState(
     /** First name for the greeting; null shows the greeting without a name. */
     val firstName: String? = null,
     val avatarInitial: String = "",
-    val documents: List<DocumentUi> = emptyList(),
+    /** Uploading or processing, newest first (the "Processing" section). */
+    val processing: List<DocumentUi> = emptyList(),
+    /** Failed documents (the "Needs attention" section). */
+    val needsAttention: List<DocumentUi> = emptyList(),
+    /** Ready documents (the "Recent" section). */
+    val recent: List<DocumentUi> = emptyList(),
     /** First load: nothing cached yet and the first refresh hasn't finished. Shows skeletons. */
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
@@ -18,7 +23,7 @@ internal data class LibraryState(
     /** A picked PDF is being copied and checked. */
     val isImporting: Boolean = false,
 ) {
-    val isEmpty: Boolean get() = !isLoading && documents.isEmpty()
+    val isEmpty: Boolean get() = !isLoading && processing.isEmpty() && needsAttention.isEmpty() && recent.isEmpty()
 }
 
 internal data class DocumentUi(
@@ -29,6 +34,10 @@ internal data class DocumentUi(
     val status: DocumentStatus,
     /** 0f–1f while the document is uploading or processing; null when it is Ready or Failed. */
     val progress: Float?,
+    /** Stage line ("Extracting text · page 9 of 41") or failure reason; null for Ready (shows pages · time). */
+    val statusLine: UiText? = null,
+    /** A Retry for this document is being sent. */
+    val isRetrying: Boolean = false,
 )
 
 internal sealed interface LibraryAction {
@@ -36,6 +45,7 @@ internal sealed interface LibraryAction {
     data object OnAddClick : LibraryAction
     data object OnAddSheetDismiss : LibraryAction
     data class OnPdfPicked(val uri: String) : LibraryAction
+    data class OnRetryClick(val documentId: String) : LibraryAction
 }
 
 internal sealed interface LibraryEvent {

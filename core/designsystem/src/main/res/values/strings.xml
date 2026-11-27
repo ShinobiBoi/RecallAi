@@ -11,6 +11,35 @@
     <string name="status_processing">Processing</string>
     <string name="status_failed">Failed</string>
 
+    <string name="action_retry">Retry</string>
+    <string name="stage_extracting">Extracting text</string>
+    <string name="stage_embedding">Embedding passages</string>
+    <string name="stage_summarizing">Summarizing</string>
+    <string name="cd_progress_percent">%1$d percent</string>
+
+    <!-- Document processing errors (DocumentError.toUiText) -->
+    <string name="doc_error_no_text_title">Scanned PDFs aren\'t supported yet</string>
+    <string name="doc_error_no_text_message">This PDF has no text layer. It looks like a scan or a set of images, so Recall couldn\'t read it.</string>
+    <string name="doc_error_no_text_short">Scanned PDFs aren\'t supported</string>
+    <string name="doc_error_locked_title">We couldn\'t read this file</string>
+    <string name="doc_error_locked_message">The PDF is password-protected, so Recall couldn\'t extract any text from it.</string>
+    <string name="doc_error_locked_short">Password-protected</string>
+    <string name="doc_error_extract_title">We couldn\'t read this file</string>
+    <string name="doc_error_extract_message">The PDF seems damaged or uses a format Recall can\'t read.</string>
+    <string name="doc_error_extract_short">Couldn\'t read the file</string>
+    <string name="doc_error_embed_title">Processing didn\'t finish</string>
+    <string name="doc_error_embed_message">Recall couldn\'t index this document. Check your connection and try again.</string>
+    <string name="doc_error_embed_short">Indexing didn\'t finish</string>
+    <string name="doc_error_upload_title">Upload didn\'t finish</string>
+    <string name="doc_error_upload_message">The file couldn\'t be uploaded. Check your connection and try again.</string>
+    <string name="doc_error_upload_short">Upload didn\'t finish</string>
+    <string name="doc_error_missing_title">The file is missing</string>
+    <string name="doc_error_missing_message">The original PDF is no longer available on this device or in your account. Upload it again.</string>
+    <string name="doc_error_missing_short">File missing</string>
+    <string name="doc_error_unknown_title">Something went wrong</string>
+    <string name="doc_error_unknown_message">Recall couldn\'t process this document. Please try again.</string>
+    <string name="doc_error_unknown_short">Something went wrong</string>
+
     <!-- Data errors (DataError.toUiText) -->
     <string name="error_no_internet">No internet connection. Check your network and try again.</string>
     <string name="error_timeout">The request timed out. Please try again.</string>

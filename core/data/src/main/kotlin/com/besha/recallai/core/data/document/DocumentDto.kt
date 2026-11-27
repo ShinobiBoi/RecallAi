@@ -16,7 +16,8 @@ internal data class DocumentDto(
     val status: String,
     val progress: Int = 0,
     val error: String? = null,
-    @SerialName("created_at") val createdAt: String,
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("processed_pages") val processedPages: Int = 0,
 )
 
 /** Columns the app sets when it creates the row; the server fills the rest. */

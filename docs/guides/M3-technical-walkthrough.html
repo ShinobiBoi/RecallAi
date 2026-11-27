@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recall AI: M3 (Processing), technical walkthrough</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm 16mm 14mm; }
+  :root {
+    --ink: #1c1b22; --muted: #5d5a68; --line: #dcd8e4; --accent: #4b3fb8;
+    --accent-soft: #eeebfb; --code-bg: #f6f5f9; --amber: #a25a00; --amber-soft: #fff3e0;
+    --green: #1f7a3d; --green-soft: #e7f5ec;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 24pt; margin: 0 0 4pt; color: var(--accent); letter-spacing: -0.3pt; }
+  h2 { font-size: 16pt; margin: 0 0 8pt; padding-bottom: 4pt; border-bottom: 2px solid var(--accent); color: var(--accent); }
+  h3 { font-size: 12.5pt; margin: 18pt 0 4pt; color: var(--ink); }
+  h4 { font-size: 10.5pt; margin: 10pt 0 2pt; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6pt; }
+  p { margin: 4pt 0 6pt; }
+  ul, ol { margin: 4pt 0 6pt; padding-left: 18pt; }
+  li { margin: 2pt 0; }
+  code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 9pt; background: var(--code-bg); padding: 0 2pt; border-radius: 2pt; }
+  pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.4pt; line-height: 1.38; background: var(--code-bg);
+        border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 4pt; padding: 7pt 9pt; margin: 5pt 0 8pt;
+        white-space: pre-wrap; word-break: break-word; page-break-inside: avoid; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .part { page-break-before: always; }
+  .cover { padding-top: 40mm; }
+  .cover .sub { font-size: 13pt; color: var(--muted); margin-bottom: 18pt; }
+  .meta { font-size: 9.5pt; color: var(--muted); }
+  .file { font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.6pt; color: var(--accent); background: var(--accent-soft);
+          display: inline-block; padding: 1pt 6pt; border-radius: 3pt; margin: 2pt 0 4pt; word-break: break-all; }
+  .step { border: 1px solid var(--line); border-radius: 6pt; padding: 8pt 11pt 6pt; margin: 10pt 0 12pt; }
+  .step > .num { display: inline-block; background: var(--accent); color: #fff; font-weight: 700; border-radius: 3pt; padding: 0 6pt; margin-right: 6pt; font-size: 9.5pt; }
+  .step > .title { font-weight: 700; font-size: 12pt; }
+  .why { background: var(--amber-soft); border-left: 3px solid var(--amber); padding: 5pt 9pt; margin: 6pt 0; border-radius: 0 4pt 4pt 0; font-size: 9.8pt; }
+  .note { background: var(--green-soft); border-left: 3px solid var(--green); padding: 5pt 9pt; margin: 6pt 0; border-radius: 0 4pt 4pt 0; font-size: 9.8pt; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9.3pt; page-break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 4pt 6pt; text-align: left; vertical-align: top; }
+  th { background: var(--accent-soft); color: var(--accent); }
+  .toc ol { columns: 1; }
+  .toc li { margin: 1pt 0; }
+  .diagram { font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.4pt; line-height: 1.35; white-space: pre; background: #fbfbfd;
+             border: 1px dashed var(--line); padding: 8pt 10pt; border-radius: 4pt; page-break-inside: avoid; margin: 6pt 0 10pt; }
+  .flowstep { display: grid; grid-template-columns: 26pt 1fr; gap: 0 8pt; margin: 8pt 0; page-break-inside: avoid; }
+  .flowstep .n { background: var(--accent); color: #fff; border-radius: 50%; width: 20pt; height: 20pt; text-align: center; line-height: 20pt; font-weight: 700; font-size: 9pt; }
+  .flowstep .body > p:first-child { margin-top: 1pt; }
+  .where { font-size: 9pt; color: var(--muted); }
+  .badge-new { background: #e7f5ec; color: #1f7a3d; font-size: 8pt; font-weight: 700; padding: 0 5pt; border-radius: 3pt; margin-left: 4pt; }
+  .badge-chg { background: #fff3e0; color: #a25a00; font-size: 8pt; font-weight: 700; padding: 0 5pt; border-radius: 3pt; margin-left: 4pt; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <h1>Recall AI: Milestone 3</h1>
+  <div class="sub">Processing: what was built, what changed, how it works at runtime, and every code change in order</div>
+  <p class="meta">Branch <code>master</code>, on top of commit <code>776c087</code> (M2). M3 changes are not committed yet.
+  The Supabase migration "chunks" is applied and the <code>ingest</code> Edge Function is deployed (v1). Written 2026-11-26.</p>
+
+  <div class="toc">
+    <h3>How to read this</h3>
+    <p><b>Part 1</b> is the overview: what M3 delivers, the decisions made with you, a table of every file that was added or changed, and the big picture.</p>
+    <p><b>Part 2</b> is the runtime workflow, step by step: what happens from the moment an upload finishes until the document is Ready, plus live updates, failures, Retry, resuming and sign-out.
+    Every step names the function and file that does the work.</p>
+    <p><b>Part 3</b> explains every code change in the order it has to be written. Each step depends only on the steps before it, so you could rebuild M3 from top to bottom.</p>
+
+    <h3>Contents</h3>
+    <ol>
+      <li>Part 1: Overview
+        <ol><li>What M3 delivers</li><li>Decisions made with you</li><li>Every file added or changed</li><li>The big picture</li></ol></li>
+      <li>Part 2: Workflows, step by step
+        <ol><li>A: Upload finishes → processing starts</li><li>B: Extracting text on the phone</li><li>C: Embedding on the server (ingest)</li>
+        <li>D: Live progress on screen (Realtime + polling)</li><li>E: Failures (scanned PDF, network, Gemini)</li><li>F: Retry</li>
+        <li>G: Resume after the app or network dies</li><li>H: Sign-out</li></ol></li>
+      <li>Part 3: Code changes in creation order (steps 3.1 to 3.26)</li>
+      <li>Cheat sheet and what is still unverified</li>
+    </ol>
+  </div>
+</section>
+<section class="part">
+<h2>Part 1: Overview</h2>
+
+<h3>1.1 What M3 delivers</h3>
+<p>In M2 a PDF was uploaded and then stayed at "Processing" forever. M3 builds the processing pipeline that turns the
+uploaded PDF into searchable data:</p>
+<ol>
+  <li><b>Extract</b>: the phone reads the text of every page with <b>PdfBox-Android</b> (status <code>extracting</code>).</li>
+  <li><b>Embed</b>: the phone sends the page text in batches of 20 pages to the new <b><code>ingest</code> Edge Function</b>.
+      The function cuts the text into chunks of about 800 tokens, asks <b>Gemini</b> for a 768-number embedding per chunk, and stores
+      everything in the new <b><code>chunks</code></b> table with pgvector (status <code>embedding</code>).</li>
+  <li><b>Ready</b>: after the last batch the document becomes <code>ready</code>. (The summarizing stage comes in M4.)</li>
+</ol>
+<p>Around that pipeline M3 adds:</p>
+<ul>
+  <li><b>Live progress</b> in the app through Supabase <b>Realtime</b>, with polling as a fallback.</li>
+  <li><b>Clear failures</b> with a reason (scanned PDF, password-protected, file missing, indexing failed …) and a <b>Retry</b> button.</li>
+  <li><b>Resume</b>: if the app is killed or the network drops, processing continues from the last finished batch.</li>
+  <li>A <b>new Detail screen</b> (<code>:feature:detail</code>) with the Processing, Failed and Ready states.</li>
+  <li>The <b>Library</b> now groups documents into <i>Processing</i>, <i>Needs attention</i> and <i>Recent</i>, shows a stage line on each row, and rows open Detail.</li>
+</ul>
+
+<h3>1.2 Decisions made with you (2026-11-26)</h3>
+<table>
+<tr><th>#</th><th>Question</th><th>Your answer</th><th>What it means in the code</th></tr>
+<tr><td>1</td><td>Gemini key</td><td>You added <code>GEMINI_API_KEY</code> as a function secret</td><td><code>gemini.ts</code> reads it with <code>Deno.env.get</code>. It is never in the app or in git.</td></tr>
+<tr><td>2</td><td>Detail screen now or in M4?</td><td>New <code>:feature:detail</code> now</td><td>Detail has Processing / Failed / Ready-placeholder states. M4 adds the tabs.</td></tr>
+<tr><td>3</td><td>Status after embedding</td><td>Straight to Ready</td><td>The last <code>ingest</code> batch sets <code>ready</code>. M4 will put <code>summarizing</code> in between.</td></tr>
+<tr><td>4</td><td>How to send text to ingest</td><td>Batches of ~20 pages</td><td><code>planBatches(...)</code> + one <code>ingest</code> call per batch; <code>processed_pages</code> is the resume point.</td></tr>
+<tr><td>5</td><td>Retry UX</td><td>Restart from extraction; hide Replace / Remove</td><td><code>retryProcessing(id)</code>; Detail shows only Retry.</td></tr>
+<tr><td>6</td><td>Supabase changes</td><td>Apply/deploy with the tool after asking</td><td>Migration "chunks" applied, <code>ingest</code> v1 deployed.</td></tr>
+</table>
+<h3>1.3 Every file added or changed</h3>
+<p>Paths under <code>core/data</code>, <code>core/designsystem</code> and the features are shortened. <span class="badge-new">NEW</span> = new file, <span class="badge-chg">CHANGED</span> = existing file edited.</p>
+<table><tr><th>Area</th><th>File</th><th></th><th>What</th></tr>
+<tr><td rowspan="6"><b>Server</b></td><td><code>supabase/migrations/20261126000000_chunks.sql</code></td><td><span class="badge-new">NEW</span></td><td>pgvector <code>chunks</code> table, <code>documents.processed_pages</code>, Realtime on <code>documents</code></td></tr>
+<tr><td><code>supabase/functions/_shared/config.ts</code></td><td><span class="badge-new">NEW</span></td><td>Model id, 768 dims, chunk size, limits: the one place to change them</td></tr>
+<tr><td><code>supabase/functions/_shared/chunker.ts</code></td><td><span class="badge-new">NEW</span></td><td>Splits one page into ~800-token chunks with ~100-token overlap</td></tr>
+<tr><td><code>supabase/functions/_shared/chunker_test.ts</code></td><td><span class="badge-new">NEW</span></td><td>Deno tests for the chunker (not run: Deno isn't installed here)</td></tr>
+<tr><td><code>supabase/functions/_shared/gemini.ts</code></td><td><span class="badge-new">NEW</span></td><td>Gemini batch embeddings, retries, normalizing the vectors</td></tr>
+<tr><td><code>supabase/functions/ingest/index.ts</code></td><td><span class="badge-new">NEW</span></td><td>The <code>ingest</code> Edge Function</td></tr>
+<tr><td rowspan="4"><b>Build</b></td><td><code>gradle/libs.versions.toml</code></td><td><span class="badge-chg">CHANGED</span></td><td>PdfBox-Android 2.0.27.0, supabase realtime-kt and functions-kt</td></tr>
+<tr><td><code>settings.gradle.kts, app/build.gradle.kts</code></td><td><span class="badge-chg">CHANGED</span></td><td>Register <code>:feature:detail</code></td></tr>
+<tr><td><code>core/data/build.gradle.kts</code></td><td><span class="badge-chg">CHANGED</span></td><td>Add realtime, functions, PdfBox</td></tr>
+<tr><td><code>feature/detail/build.gradle.kts</code></td><td><span class="badge-new">NEW</span></td><td>The new feature module</td></tr>
+<tr><td rowspan="6"><b>core:model / core:domain</b></td><td><code>core/model/.../Document.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td><code>error</code> and <code>processedPages</code> fields</td></tr>
+<tr><td><code>core/model/.../DocumentError.kt</code></td><td><span class="badge-new">NEW</span></td><td>Why a document failed (NO_TEXT, PDF_LOCKED …)</td></tr>
+<tr><td><code>core/domain/.../DocumentRepository.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td><code>observeDocument</code>, <code>syncProcessingUpdates</code>, <code>retryProcessing</code></td></tr>
+<tr><td><code>core/domain/.../util/FlowExt.kt</code></td><td><span class="badge-new">NEW</span></td><td><code>whileCollected { }</code>: run a side job while a flow is collected</td></tr>
+<tr><td><code>core/domain/.../usecase/SyncProcessingUpdatesUseCase.kt</code></td><td><span class="badge-new">NEW</span></td><td>Shared by Library and Detail</td></tr>
+<tr><td><code>core/domain/.../usecase/RetryProcessingUseCase.kt</code></td><td><span class="badge-new">NEW</span></td><td>Shared by Library and Detail</td></tr>
+<tr><td rowspan="16"><b>core:data</b></td><td><code>database/DocumentEntity.kt, DocumentDao.kt, RecallDatabase.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td>Room v2 (<code>processedPages</code>), new queries, auto-migration</td></tr>
+<tr><td><code>document/DocumentDto.kt, DocumentMappers.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td><code>processed_pages</code>, error-code mapping</td></tr>
+<tr><td><code>document/RefreshPlan.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td><code>mergeServerChange</code> for Realtime updates</td></tr>
+<tr><td><code>document/DocumentChange.kt</code></td><td><span class="badge-new">NEW</span></td><td>One Realtime event</td></tr>
+<tr><td><code>document/DocumentRemoteDataSource.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td>Realtime flow, reset, download, delete chunks, progress</td></tr>
+<tr><td><code>supabase/SupabaseModule.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td>Install Realtime and Functions</td></tr>
+<tr><td><code>document/PdfFileStore.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td><code>exists</code>, <code>write</code></td></tr>
+<tr><td><code>document/process/PdfTextExtractor.kt</code></td><td><span class="badge-new">NEW</span></td><td>PdfBox per-page text</td></tr>
+<tr><td><code>document/process/ExtractedTextStore.kt</code></td><td><span class="badge-new">NEW</span></td><td>Text cache in <code>filesDir/text</code></td></tr>
+<tr><td><code>document/process/PageBatches.kt</code></td><td><span class="badge-new">NEW</span></td><td><code>planBatches(...)</code></td></tr>
+<tr><td><code>document/process/IngestRemoteDataSource.kt</code></td><td><span class="badge-new">NEW</span></td><td>Calls the <code>ingest</code> function</td></tr>
+<tr><td><code>document/DocumentWorkScheduler.kt</code><br><span class="where">new (was upload/UploadScheduler.kt)</span></td><td><span class="badge-new">NEW</span></td><td>One work chain per document: upload → process</td></tr>
+<tr><td><code>document/upload/UploadDocumentWorker.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td>Uses the new scheduler key and error codes</td></tr>
+<tr><td><code>document/process/ProcessDocumentWorker.kt</code></td><td><span class="badge-new">NEW</span></td><td>The processing worker</td></tr>
+<tr><td><code>document/DocumentRepositoryImpl.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td>observe one, live sync, retry, clear text cache</td></tr>
+<tr><td><code>schemas/.../2.json</code></td><td><span class="badge-new">NEW</span></td><td>Exported Room schema v2</td></tr>
+<tr><td rowspan="6"><b>core:designsystem</b></td><td><code>theme/RecallIcons.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td>Check, Close, Refresh, Alert icons</td></tr>
+<tr><td><code>components/ProgressRing.kt</code></td><td><span class="badge-new">NEW</span></td><td>The 96 dp % ring</td></tr>
+<tr><td><code>components/StageRow.kt</code></td><td><span class="badge-new">NEW</span></td><td>One pipeline stage row</td></tr>
+<tr><td><code>components/DocumentBits.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td><code>DocThumb(isError)</code> red variant</td></tr>
+<tr><td><code>util/DocumentErrorText.kt</code></td><td><span class="badge-new">NEW</span></td><td>DocumentError → title / message / short text</td></tr>
+<tr><td><code>res/values/strings.xml</code></td><td><span class="badge-chg">CHANGED</span></td><td>Error texts, stage names, Retry</td></tr>
+<tr><td rowspan="7"><b>feature:library</b></td><td><code>presentation/LibraryContract.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td>Sections, <code>statusLine</code>, <code>isRetrying</code>, <code>OnRetryClick</code></td></tr>
+<tr><td><code>presentation/DocumentStatusLine.kt</code></td><td><span class="badge-new">NEW</span></td><td>"Extracting text · page 9 of 41" etc.</td></tr>
+<tr><td><code>presentation/LibraryViewModel.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td>Sections, Retry, live sync</td></tr>
+<tr><td><code>presentation/components/DocumentRow.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td>Clickable, status line, failed style, Retry button</td></tr>
+<tr><td><code>presentation/LibraryScreen.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td>Section labels, in-progress caption, previews</td></tr>
+<tr><td><code>presentation/LibraryNavGraph.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td><code>onDocumentClick</code></td></tr>
+<tr><td><code>res/values/strings.xml</code></td><td><span class="badge-chg">CHANGED</span></td><td>Section and row strings</td></tr>
+<tr><td rowspan="7"><b>feature:detail (new module)</b></td><td><code>domain/usecase/ObserveDocumentUseCase.kt</code></td><td><span class="badge-new">NEW</span></td><td>One document, live</td></tr>
+<tr><td><code>presentation/DetailContract.kt</code></td><td><span class="badge-new">NEW</span></td><td>State / Content / StageUi / Action / Event</td></tr>
+<tr><td><code>presentation/DetailContentMapper.kt</code></td><td><span class="badge-new">NEW</span></td><td>Document → which stages, which state</td></tr>
+<tr><td><code>presentation/DetailViewModel.kt</code></td><td><span class="badge-new">NEW</span></td><td>Observe, retry, leave when deleted</td></tr>
+<tr><td><code>presentation/DetailScreen.kt</code></td><td><span class="badge-new">NEW</span></td><td>Root + Screen + previews</td></tr>
+<tr><td><code>presentation/DetailNavGraph.kt</code></td><td><span class="badge-new">NEW</span></td><td><code>DetailRoute(documentId)</code>, <code>detailGraph()</code></td></tr>
+<tr><td><code>res/values/strings.xml</code></td><td><span class="badge-new">NEW</span></td><td>Detail texts</td></tr>
+<tr><td rowspan="1"><b>:app</b></td><td><code>navigation/MainScaffold.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td>Wire Detail, hide the bottom bar on pushed screens</td></tr>
+<tr><td rowspan="4"><b>Tests</b></td><td><code>core/testing/.../FakeDocumentRepository.kt</code></td><td><span class="badge-chg">CHANGED</span></td><td>New methods, retry gate, sync tracking</td></tr>
+<tr><td><code>core/data: PageBatchesTest, ProcessingMappersTest</code></td><td><span class="badge-new">NEW</span></td><td>Batching, error codes, Realtime merge</td></tr>
+<tr><td><code>feature/library: DocumentStatusLineTest, LibraryViewModelTest</code><br><span class="where">new / chg</span></td><td><span class="badge-new">NEW</span></td><td>Status lines, sections, retry, sync</td></tr>
+<tr><td><code>feature/detail: DetailContentMapperTest, DetailViewModelTest</code></td><td><span class="badge-new">NEW</span></td><td>Stage mapping, VM behaviour</td></tr>
+<tr><td rowspan="2"><b>Docs</b></td><td><code>docs/milestones/M3-processing.md</code></td><td><span class="badge-new">NEW</span></td><td>The M3 plan + deviations</td></tr>
+<tr><td><code>docs/PLAN.md</code></td><td><span class="badge-chg">CHANGED</span></td><td>Notes for next session</td></tr>
+</table>
+<p>Totals: about 3,500 lines added across 66 files (including tests and docs). Unit tests went from 149 to <b>206</b>, all passing. <code>assembleDebug</code> passes.</p>
+<h3>1.4 The big picture</h3>
+<div class="diagram">PHONE (Android)                                              SUPABASE
+─────────────────────────────────────────────                ─────────────────────────────────────────
+Library / Detail screen
+   │ observes Room (Flow)            ▲ upsert                 documents  (status, progress, processed_pages)
+   ▼                                 │                          │   └─ Realtime publication ──► app
+ViewModel ─► use cases ─► DocumentRepositoryImpl ◄── Realtime ──┘
+                              │ enqueue
+                              ▼
+WorkManager chain per document:  UploadDocumentWorker ─► ProcessDocumentWorker
+                                   (M2: file → Storage)      │
+                                                              ├─ 1. PdfTextExtractor (PdfBox, on the phone)
+                                                              │     └─ text cache filesDir/text/{id}.json
+                                                              └─ 2. for each 20-page batch:
+                                                                    POST /functions/v1/ingest ──► ingest (Deno)
+                                                                                                   ├─ chunker.ts
+                                                                                                   ├─ gemini.ts ──► Gemini API
+                                                                                                   └─ upsert chunks (pgvector 768)
+</div>
+<p>The layer rules from M1/M2 still hold: screens talk to ViewModels, ViewModels call <b>use cases only</b>, use cases call the
+<code>DocumentRepository</code> interface in <code>core:domain</code>, and only <code>core:data</code> knows about Supabase, Room,
+WorkManager and PdfBox. <code>:feature:detail</code> doesn't depend on <code>:feature:library</code>; <code>:app</code> connects them with a lambda.</p>
+
+<div class="note"><b>Status values over time:</b> <code>uploading</code> (M2 worker) → <code>extracting</code> (set when the upload finishes, progress = pages read) →
+<code>embedding</code> (set by the worker and the first <code>ingest</code> call, progress = pages embedded) → <code>ready</code> (last <code>ingest</code> call).
+Any step can end in <code>failed</code> with an <code>error</code> code.</div>
+</section>
+<section class="part">
+<h2>Part 2: Workflows, step by step</h2>
+
+<h3>Workflow A: upload finishes → processing starts</h3>
+<div class="flowstep"><div class="n">1</div><div class="body"><p>The user picks a PDF. As in M2, <code>DocumentRepositoryImpl.startUpload()</code> inserts the Room row with status <code>uploading</code>. The difference: it now calls <code>workScheduler.enqueueUploadAndProcess(id)</code> (<i>DocumentWorkScheduler.kt</i>).</p></div></div>
+<div class="flowstep"><div class="n">2</div><div class="body"><p><code>enqueueUploadAndProcess</code> creates <b>one unique work chain</b> named <code>document-work-{id}</code>: <code>beginUniqueWork(UploadDocumentWorker).then(ProcessDocumentWorker)</code>. Both need a network connection and retry with exponential backoff (15 s start).</p></div></div>
+<div class="flowstep"><div class="n">3</div><div class="body"><p><code>UploadDocumentWorker</code> (M2) uploads the file and sets status <code>extracting</code> in Supabase and Room. When it returns success, WorkManager starts <code>ProcessDocumentWorker</code>. If the upload fails for good, WorkManager skips the process step automatically.</p></div></div>
+<div class="flowstep"><div class="n">4</div><div class="body"><p><code>ProcessDocumentWorker.doWork()</code> reads the Room row. It only continues when the status is <code>extracting</code> or <code>embedding</code>; a ready or failed document means another run already finished, so it returns success and does nothing.</p></div></div>
+<h3>Workflow B: extracting text on the phone</h3>
+<div class="flowstep"><div class="n">1</div><div class="body"><p><code>textStore.read(id)</code> (<i>ExtractedTextStore.kt</i>) checks for a cached <code>filesDir/text/{id}.json</code>. If a previous attempt already extracted the text, it is reused and the worker jumps to Workflow C.</p></div></div>
+<div class="flowstep"><div class="n">2</div><div class="body"><p><code>extract(document)</code> makes sure the PDF is on the phone: <code>files.exists(id)</code>. If the local copy is gone (e.g. a Retry on another device), it downloads it with <code>remote.downloadPdf(storagePath)</code> and saves it with <code>files.write(id, bytes)</code>. If Storage doesn't have the file either → failed <code>file_missing</code>.</p></div></div>
+<div class="flowstep"><div class="n">3</div><div class="body"><p><code>PdfTextExtractor.extract(file) { done, total -> … }</code> opens the PDF with PdfBox (temp-file buffering keeps big files out of memory) and runs <code>PDFTextStripper</code> one page at a time. After every page the callback writes the progress to Room (<code>dao.updateProgress</code>) and, every 10 %, to Supabase (<code>remote.updateProgress</code>) so other devices see it move.</p></div></div>
+<div class="flowstep"><div class="n">4</div><div class="body"><p>Results: a password-protected PDF throws <code>InvalidPasswordException</code> → <code>PDF_LOCKED</code>; any other read error → <code>EXTRACT_FAILED</code>; if no page contains a single letter or digit → <code>NO_TEXT</code> (a scanned PDF). Otherwise the list of page texts is saved with <code>textStore.write(id, pages)</code>.</p></div></div>
+<h3>Workflow C: embedding on the server (ingest)</h3>
+<div class="flowstep"><div class="n">1</div><div class="body"><p><code>embed(document, pages)</code> asks the server where to resume: <code>remote.fetchDocument(id)</code> returns <code>processed_pages</code> (0 the first time). If the server already says <code>ready</code>, there is nothing left to do.</p></div></div>
+<div class="flowstep"><div class="n">2</div><div class="body"><p>The worker sets Room to <code>embedding</code> right away (so the UI changes stage without waiting), then calls <code>planBatches(total, processed, 20)</code> (<i>PageBatches.kt</i>). For 45 pages from scratch that is <code>1..20, 21..40, 41..45</code>.</p></div></div>
+<div class="flowstep"><div class="n">3</div><div class="body"><p>For each batch it calls <code>ingest.ingest(IngestRequestDto(...))</code> (<i>IngestRemoteDataSource.kt</i>), which is <code>client.functions.invoke("ingest", body)</code>. supabase-kt adds the signed-in user's access token, so the function runs <b>as that user</b>.</p></div></div>
+<div class="flowstep"><div class="n">4</div><div class="body"><p>In <i>ingest/index.ts</i>: the Supabase gateway checks the JWT (<code>verify_jwt</code> on). The function validates the body, creates a Supabase client <b>with the caller's JWT</b> (so RLS applies, no service key), loads the document (404 if it isn't yours or doesn't exist), and refuses with 409 unless the status is <code>extracting</code>/<code>embedding</code>. On the first batch it sets <code>embedding</code>.</p></div></div>
+<div class="flowstep"><div class="n">5</div><div class="body"><p><code>chunkPage(page, text)</code> (<i>chunker.ts</i>) normalizes whitespace and cuts each page into chunks of at most 3,200 characters (~800 tokens), preferring a paragraph break, then a sentence end, then a space; each next chunk starts ~400 characters (~100 tokens) earlier for overlap. A chunk never crosses a page, so every chunk keeps an exact page number for citations later.</p></div></div>
+<div class="flowstep"><div class="n">6</div><div class="body"><p><code>embedTexts(texts, "RETRIEVAL_DOCUMENT")</code> (<i>gemini.ts</i>) sends up to 100 chunks per <code>batchEmbedContents</code> request to <code>gemini-embedding-001</code> with <code>outputDimensionality: 768</code>, retrying 429/5xx up to 3 times. Each vector is <b>normalized</b> to length 1 (this model doesn't do that below 3,072 dimensions), which is what cosine search expects.</p></div></div>
+<div class="flowstep"><div class="n">7</div><div class="body"><p>The function deletes the old chunks for this page range (a retried batch may produce different chunks), then upserts the new rows on the unique key <code>(document_id, page, chunk_index)</code>, 100 rows at a time.</p></div></div>
+<div class="flowstep"><div class="n">8</div><div class="body"><p>It updates the document: <code>processed_pages = last_page</code>, <code>progress = last_page × 100 / total</code>. On the last batch: <code>status = ready</code>, <code>progress = 100</code>. It answers <code>{ status, progress, processed_pages }</code>.</p></div></div>
+<div class="flowstep"><div class="n">9</div><div class="body"><p>Back on the phone, <code>dao.updateProcessing(...)</code> writes that answer into Room. After the last batch the worker deletes the text cache, fetches the final row once more and returns success. The local PDF is <b>kept</b>: the M6 viewer will open it.</p></div></div>
+<h3>Workflow D: live progress on screen (Realtime + polling)</h3>
+<div class="flowstep"><div class="n">1</div><div class="body"><p><code>LibraryViewModel.state</code> and <code>DetailViewModel.state</code> end with <code>.whileCollected { syncProcessingUpdates() }.stateIn(WhileSubscribed(5_000))</code>. So the sync runs exactly while a screen is visible, and stops 5 s after it goes away (<i>FlowExt.kt</i>).</p></div></div>
+<div class="flowstep"><div class="n">2</div><div class="body"><p><code>DocumentRepositoryImpl.syncProcessingUpdates()</code> watches the signed-in user and their Room rows. Only while <b>some document is in progress</b> does it run <code>followServer(userId)</code>; when everything is ready or failed it stops by itself.</p></div></div>
+<div class="flowstep"><div class="n">3</div><div class="body"><p><code>followServer</code> first calls <code>refresh()</code> to catch up, starts a safety poll (<code>refresh()</code> every 15 s, because Realtime can drop events), then collects <code>remote.documentChanges(userId)</code>: a Realtime channel on <code>public.documents</code> filtered by <code>user_id</code>.</p></div></div>
+<div class="flowstep"><div class="n">4</div><div class="body"><p>Each Realtime <b>update</b> is applied with <code>dao.applyServerChange(row)</code>, which uses <code>mergeServerChange(local, server)</code> (<i>RefreshPlan.kt</i>): take status, progress, error, pages and title from the server, but keep the local id and creation time; ignore a server <code>uploading</code> (this device owns uploads). Inserts and deletes trigger a full <code>refresh()</code>.</p></div></div>
+<div class="flowstep"><div class="n">5</div><div class="body"><p>If the Realtime channel can't subscribe or breaks, the exception is caught and the repository switches to <b>polling every 5 s</b> (PLAN §5 fallback).</p></div></div>
+<div class="flowstep"><div class="n">6</div><div class="body"><p>Room emits the new row → the ViewModel maps it (<code>statusLine()</code> in Library, <code>toDetailContent()</code> in Detail) → Compose redraws the badge, progress bar, ring and stage rows.</p></div></div>
+<h3>Workflow E: failures</h3>
+<table>
+<tr><th>What went wrong</th><th>Where it's detected</th><th>Result</th></tr>
+<tr><td>Scanned / image-only PDF</td><td><code>PdfTextExtractor</code>: no letter or digit on any page</td><td>failed <code>no_text</code> → "Scanned PDFs aren't supported yet"</td></tr>
+<tr><td>Password-protected PDF</td><td><code>InvalidPasswordException</code></td><td>failed <code>pdf_locked</code></td></tr>
+<tr><td>Corrupt PDF, out of memory</td><td>any other exception in the extractor</td><td>failed <code>extract_failed</code></td></tr>
+<tr><td>Local copy and Storage file both gone</td><td><code>downloadPdf</code> → 400/404</td><td>failed <code>file_missing</code></td></tr>
+<tr><td>No internet, timeout, 429, 5xx, expired session</td><td>the <code>RETRYABLE</code> set in the worker</td><td><code>Result.retry()</code> with backoff; after 5 attempts → failed (<code>embed_failed</code> / <code>extract_failed</code>)</td></tr>
+<tr><td>Gemini error (bad key, quota)</td><td><code>gemini.ts</code> → function returns 503</td><td>worker retries, then <code>embed_failed</code></td></tr>
+<tr><td>Bad request (our bug)</td><td>function returns 400</td><td>failed <code>embed_failed</code> immediately</td></tr>
+<tr><td>Document deleted meanwhile</td><td>404</td><td>worker stops quietly</td></tr>
+<tr><td>Someone else restarted it</td><td>409</td><td>this (stale) worker stops quietly</td></tr>
+</table>
+<p><code>fail(id, error)</code> in the worker writes <code>failed</code> + the code to Room and (best effort) to Supabase, and deletes the text cache.
+The code is turned into text in <code>core:designsystem/util/DocumentErrorText.kt</code>: a title and message for Detail, a short reason for the Library row.</p>
+<h3>Workflow F: Retry</h3>
+<div class="flowstep"><div class="n">1</div><div class="body"><p>The user taps Retry on a Library row (<code>LibraryAction.OnRetryClick(id)</code>) or in Detail (<code>DetailAction.OnRetryClick</code>). The ViewModel ignores a second tap while one is running (<code>retryingIds</code> / <code>isRetrying</code>) and calls <code>RetryProcessingUseCase</code>.</p></div></div>
+<div class="flowstep"><div class="n">2</div><div class="body"><p><code>DocumentRepositoryImpl.retryProcessing(id)</code> decides which kind of retry it is. If the file may never have reached Storage (the row is local-only, the server still says <code>uploading</code>, or the error was <code>upload_failed</code>) <b>and</b> the local copy exists: set <code>uploading</code> (server + Room) and enqueue the whole <code>upload → process</code> chain again with REPLACE.</p></div></div>
+<div class="flowstep"><div class="n">3</div><div class="body"><p>Otherwise it re-processes: <code>remote.resetForProcessing(id)</code> (status <code>extracting</code>, progress 0, <code>processed_pages</code> 0, no error), <code>remote.deleteChunks(id)</code>, delete the text cache, update Room, and <code>workScheduler.enqueueProcess(id)</code>.</p></div></div>
+<div class="flowstep"><div class="n">4</div><div class="body"><p>If any server call fails (e.g. offline), the error comes back as a <code>DataError</code>; the ViewModel turns it into a snackbar message with <code>toUiText()</code>. This also rescues the M2 documents that were stuck at "Processing".</p></div></div>
+<h3>Workflow G: resume after the app or network dies</h3>
+<div class="flowstep"><div class="n">1</div><div class="body"><p>WorkManager keeps the work across app kills and reboots, and re-runs the worker when the network is back.</p></div></div>
+<div class="flowstep"><div class="n">2</div><div class="body"><p>Extraction isn't repeated when <code>filesDir/text/{id}.json</code> exists.</p></div></div>
+<div class="flowstep"><div class="n">3</div><div class="body"><p>Embedding resumes from the server's <code>processed_pages</code>, so a 300-page document that stopped after page 140 continues at page 141. If a batch was half written, the delete + upsert on the unique key makes the re-sent batch replace it: no duplicates.</p></div></div>
+<div class="flowstep"><div class="n">4</div><div class="body"><p>Room also changed: the new <code>processedPages</code> column comes with an <b>auto-migration v1 → v2</b>, so rows that only exist on this phone survive the app update.</p></div></div>
+<h3>Workflow H: sign-out</h3>
+<div class="flowstep"><div class="n">1</div><div class="body"><p><code>clearLocalData()</code> now also deletes the text cache (<code>textStore.deleteAll()</code>) and cancels both the new <code>document-work</code> tag and the old M2 <code>document-upload</code> tag, besides Room rows and local PDFs.</p></div></div>
+</section>
+<section class="part">
+<h2>Part 3: Code changes in creation order</h2>
+<p>Server first (the app depends on its column names and responses), then the build, then the layers from the inside out:
+model → domain → data → design system → features → app → tests.</p>
+<div class="step">
+<span class="num">3.1</span><span class="title">Supabase migration: chunks, processed_pages, Realtime</span><br>
+<span class="file">supabase/migrations/20261126000000_chunks.sql</span>
+<div class="why"><b>Why here:</b> everything else uses these names: the function writes <code>chunks</code>, the worker reads <code>processed_pages</code>, the app listens to Realtime.</div>
+<pre><code>create extension if not exists vector with schema extensions;
+
+alter table public.documents
+    add column processed_pages integer not null default 0 check (processed_pages &gt;= 0);
+
+create table public.chunks (
+    id          uuid primary key default gen_random_uuid(),
+    document_id uuid not null references public.documents (id) on delete cascade,
+    user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+    page        integer not null check (page &gt;= 1),
+    chunk_index integer not null check (chunk_index &gt;= 0),
+    content     text not null,
+    token_count integer not null check (token_count &gt;= 0),
+    embedding   extensions.vector(768) not null,
+    created_at  timestamptz not null default now(),
+    constraint chunks_document_page_index_key unique (document_id, page, chunk_index)
+);
+create index chunks_user_idx on public.chunks (user_id);
+create index chunks_embedding_hnsw_idx on public.chunks
+    using hnsw (embedding extensions.vector_cosine_ops);
+
+alter table public.chunks enable row level security;
+-- 4 policies: select / insert / update / delete where user_id = (select auth.uid())
+
+alter publication supabase_realtime add table public.documents;</code></pre>
+<ul>
+<li><b><code>vector(768)</code></b> stores one Gemini embedding per chunk. The <b>HNSW index</b> with cosine distance makes the M5 search fast.</li>
+<li><b><code>on delete cascade</code></b>: deleting a document (M4) deletes its chunks automatically.</li>
+<li><b>The unique key</b> <code>(document_id, page, chunk_index)</code> makes a re-sent batch overwrite its rows instead of duplicating them. It also serves lookups by document,
+    which is why the separate <code>chunks_document_idx</code> was removed before applying.</li>
+<li><b>RLS</b> is the same pattern as <code>documents</code>: you can only see and write your own chunks.</li>
+<li><b><code>processed_pages</code></b> is the resume point. It lives on the server so a retry on another device resumes correctly.</li>
+<li><b>Realtime publication</b>: Supabase now pushes row changes of <code>documents</code> to subscribed apps (filtered by RLS).</li>
+</ul></div>
+<div class="step">
+<span class="num">3.2</span><span class="title">Edge config: the one place for models and limits</span><br>
+<span class="file">supabase/functions/_shared/config.ts</span>
+<div class="why"><b>Why here:</b> the chunker and Gemini client import these constants.</div>
+<pre><code>export const EMBEDDING_MODEL = &quot;gemini-embedding-001&quot;;
+export const EMBEDDING_DIMS = 768;
+export const EMBED_BATCH = 100;          // inputs per batchEmbedContents call
+export const CHUNK_TOKENS = 800;
+export const OVERLAP_TOKENS = 100;
+export const CHARS_PER_TOKEN = 4;
+export const MAX_PAGES_PER_CALL = 50;    // the app sends 20
+export const MAX_TOTAL_PAGES = 300;      // matches PdfLimits.MAX_PAGES</code></pre>
+<p>PLAN §2 says model ids live in one Edge constant, so a model can be swapped without touching the app. <code>gemini-embedding-001</code> was chosen over the newer <code>gemini-embedding-2</code> because it's text-only, stable and accepts <code>taskType</code>.</p></div>
+<div class="step">
+<span class="num">3.3</span><span class="title">The chunker</span><br>
+<span class="file">supabase/functions/_shared/chunker.ts</span> <span class="file">supabase/functions/_shared/chunker_test.ts</span>
+<div class="why"><b>Why here:</b> ingest needs it; it is pure (no network), so it has its own tests.</div>
+<pre><code>export function chunkPage(page: number, rawText: string): Chunk[] {
+  const text = normalizeText(rawText);          // CRLF → LF, drop NUL, collapse spaces, keep paragraphs
+  if (text.length === 0) return [];
+  const maxChars = CHUNK_TOKENS * CHARS_PER_TOKEN;        // 3,200
+  const overlapChars = OVERLAP_TOKENS * CHARS_PER_TOKEN;  //   400
+  const chunks: Chunk[] = [];
+  let start = 0;
+  while (start &lt; text.length) {
+    const end = findBreak(text, start, Math.min(start + maxChars, text.length));
+    const content = text.slice(start, end).trim();
+    if (content.length &gt; 0) chunks.push({ page, chunkIndex: chunks.length, content, tokenCount: estimateTokens(content) });
+    if (end &gt;= text.length) break;
+    const next = alignToWord(text, Math.max(end - overlapChars, start + 1), end);
+    start = next &gt; start ? next : end;               // always make progress
+  }
+  return chunks;
+}</code></pre>
+<ul>
+<li><code>findBreak</code> looks in the second half of the window for the last paragraph break, else the last sentence end (<code>. ! ? …</code>), else a space; else it cuts hard.</li>
+<li><code>alignToWord</code> moves the overlap start to the beginning of a word.</li>
+<li>Tokens are estimated as characters ÷ 4 (no tokenizer needed in Deno).</li>
+<li>The tests cover blank pages, long pages (bounded size, overlap, order), text with no spaces (must terminate), and emoji / Arabic / Cyrillic text.
+    <b>They have not been run</b> because Deno isn't installed on this machine.</li>
+</ul></div>
+<div class="step">
+<span class="num">3.4</span><span class="title">Gemini client</span><br>
+<span class="file">supabase/functions/_shared/gemini.ts</span>
+<div class="why"><b>Why here:</b> ingest calls <code>embedTexts</code>.</div>
+<pre><code>const body = JSON.stringify({
+  requests: texts.map((text) =&gt; ({
+    model: `models/${EMBEDDING_MODEL}`,
+    content: { parts: [{ text }] },
+    taskType,                                // &quot;RETRIEVAL_DOCUMENT&quot; now, &quot;RETRIEVAL_QUERY&quot; in M5
+    outputDimensionality: EMBEDDING_DIMS,
+  })),
+});
+response = await fetch(`${BASE_URL}/${EMBEDDING_MODEL}:batchEmbedContents`, {
+  method: &quot;POST&quot;,
+  headers: { &quot;Content-Type&quot;: &quot;application/json&quot;, &quot;x-goog-api-key&quot;: apiKey() },   // Deno.env.get(&quot;GEMINI_API_KEY&quot;)
+  body,
+});
+// ok → check count and 768 dims, then normalize(values)
+// 429 / 5xx → wait (Retry-After or 1 s, 2 s) and try again, max 3 attempts</code></pre>
+<ul>
+<li><code>GeminiError(message, retryable)</code> tells ingest whether trying later could help.</li>
+<li><code>normalize()</code> divides each vector by its length. The Gemini docs say 768-d output of this model is not normalized.</li>
+<li><code>embedTexts</code> splits long lists into groups of 100 and keeps the order.</li>
+</ul></div>
+<div class="step">
+<span class="num">3.5</span><span class="title">The ingest Edge Function</span><br>
+<span class="file">supabase/functions/ingest/index.ts</span>
+<div class="why"><b>Why here:</b> this is the server half of the pipeline; the Android worker (3.19) calls it.</div>
+<pre><code>Deno.serve(async (req) =&gt; {
+  // 1. POST only, Authorization header required, body validated by parseRequest()
+  //    (uuid, 1 ≤ first ≤ last ≤ total ≤ 300, ≤ 50 pages, every page inside the range)
+  // 2. Supabase client with the CALLER&#x27;s JWT → RLS applies
+  const supabase = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });
+  const { data: userData } = await supabase.auth.getUser();          // 401 if not a user
+  // 3. Load the document: 404 if missing / not yours, 200 if already ready, 409 if not extracting/embedding
+  // 4. First batch: status = embedding
+  const chunks = pages.slice().sort((a, b) =&gt; a.page - b.page).flatMap((p) =&gt; chunkPage(p.page, p.text));
+  const embeddings = chunks.length &gt; 0 ? await embedTexts(chunks.map((c) =&gt; c.content), &quot;RETRIEVAL_DOCUMENT&quot;) : [];
+  // 5. delete chunks of this page range, then upsert rows (onConflict document_id,page,chunk_index)
+  // 6. processed_pages = last_page; progress = last_page*100/total; last batch → status ready, progress 100
+  return json(200, { status, progress, processed_pages: last_page, chunks: rows.length });
+});</code></pre>
+<table><tr><th>Answer</th><th>Meaning</th><th>What the worker does</th></tr>
+<tr><td>200</td><td>batch stored</td><td>update Room, next batch</td></tr>
+<tr><td>400</td><td>bad request</td><td>fail <code>embed_failed</code></td></tr>
+<tr><td>401</td><td>not signed in</td><td>retry (the session may refresh)</td></tr>
+<tr><td>404</td><td>document gone / not yours</td><td>stop quietly</td></tr>
+<tr><td>409</td><td>not extracting/embedding</td><td>stop quietly (stale run)</td></tr>
+<tr><td>503</td><td>Gemini or database failed</td><td>retry with backoff, then <code>embed_failed</code></td></tr></table>
+<div class="note">Deployed with the Supabase tool as <code>ingest/index.ts</code> + <code>_shared/*.ts</code>, <code>verify_jwt = true</code>. Smoke test: no header → gateway 401; publishable key only → the function's own 401.</div></div>
+<div class="step">
+<span class="num">3.6</span><span class="title">Build: new libraries and the new module</span><br>
+<span class="file">gradle/libs.versions.toml</span> <span class="file">core/data/build.gradle.kts</span> <span class="file">settings.gradle.kts</span> <span class="file">app/build.gradle.kts</span> <span class="file">feature/detail/build.gradle.kts</span>
+<div class="why"><b>Why here:</b> nothing below compiles without PdfBox, realtime-kt and functions-kt, and <code>:feature:detail</code> must exist before code goes into it.</div>
+<pre><code># libs.versions.toml
+pdfboxAndroid = &quot;2.0.27.0&quot;
+supabase-realtime  = { group = &quot;io.github.jan-tennert.supabase&quot;, name = &quot;realtime-kt&quot; }   # version from the BOM
+supabase-functions = { group = &quot;io.github.jan-tennert.supabase&quot;, name = &quot;functions-kt&quot; }
+pdfbox-android     = { group = &quot;com.tom-roush&quot;, name = &quot;pdfbox-android&quot;, version.ref = &quot;pdfboxAndroid&quot; }
+
+// core/data/build.gradle.kts
+implementation(libs.supabase.realtime)
+implementation(libs.supabase.functions)
+implementation(libs.pdfbox.android)
+
+// settings.gradle.kts
+include(&quot;:feature:auth&quot;, &quot;:feature:onboarding&quot;, &quot;:feature:profile&quot;, &quot;:feature:library&quot;, &quot;:feature:detail&quot;)
+
+// feature/detail/build.gradle.kts: the convention plugin adds compose, Hilt, navigation, core:domain, core:designsystem
+plugins { alias(libs.plugins.recallai.android.feature) }
+
+// app/build.gradle.kts
+implementation(projects.feature.detail)</code></pre>
+</div>
+<div class="step">
+<span class="num">3.7</span><span class="title">core:model: Document gets error and processedPages; DocumentError</span><br>
+<span class="file">core/model/.../Document.kt</span> <span class="file">core/model/.../DocumentError.kt</span>
+<div class="why"><b>Why here:</b> every layer above (domain, data, UI) passes these around.</div>
+<pre><code>data class Document(
+    /* …M2 fields… */
+    val error: DocumentError? = null,      // set only while status is FAILED
+    val processedPages: Int = 0,
+)
+
+enum class DocumentError {
+    NO_TEXT, PDF_LOCKED, EXTRACT_FAILED, EMBED_FAILED, UPLOAD_FAILED, FILE_MISSING, UNKNOWN,
+}</code></pre>
+<p>The defaults keep every M2 call site compiling. The server stores these as lower-case codes (<code>no_text</code>); the mapping is in step 3.10.</p></div>
+<div class="step">
+<span class="num">3.8</span><span class="title">core:domain: new repository methods, shared use cases, whileCollected</span><br>
+<span class="file">core/domain/.../repository/DocumentRepository.kt</span> <span class="file">core/domain/.../usecase/SyncProcessingUpdatesUseCase.kt</span> <span class="file">core/domain/.../usecase/RetryProcessingUseCase.kt</span> <span class="file">core/domain/.../util/FlowExt.kt</span>
+<div class="why"><b>Why here:</b> the data layer implements these and both features call them.</div>
+<pre><code>interface DocumentRepository {
+    /* …M2… */
+    fun observeDocument(id: String): Flow&lt;Document?&gt;
+    suspend fun syncProcessingUpdates()                      // runs until cancelled
+    suspend fun retryProcessing(id: String): EmptyResult&lt;DataError&gt;
+}
+
+class SyncProcessingUpdatesUseCase @Inject constructor(private val documentRepository: DocumentRepository) {
+    suspend operator fun invoke() = documentRepository.syncProcessingUpdates()
+}
+class RetryProcessingUseCase @Inject constructor(private val documentRepository: DocumentRepository) {
+    suspend operator fun invoke(documentId: String): EmptyResult&lt;DataError&gt; = documentRepository.retryProcessing(documentId)
+}
+
+fun &lt;T&gt; Flow&lt;T&gt;.whileCollected(sideEffect: suspend () -&gt; Unit): Flow&lt;T&gt; = channelFlow {
+    launch { sideEffect() }     // cancelled together with the collector
+    collect { send(it) }
+}</code></pre>
+<p>The two use cases are in <code>core:domain/usecase</code> because Library <b>and</b> Detail use them (CLAUDE.md rule). <code>whileCollected</code> is how a ViewModel ties live sync to the screen's lifetime without touching coroutines scopes by hand.</p></div>
+<div class="step">
+<span class="num">3.9</span><span class="title">Room v2: processedPages, new DAO queries, auto-migration</span><br>
+<span class="file">core/data/.../database/DocumentEntity.kt</span> <span class="file">core/data/.../database/DocumentDao.kt</span> <span class="file">core/data/.../database/RecallDatabase.kt</span>
+<div class="why"><b>Why here:</b> the worker and the repository write these columns; the UI reads them.</div>
+<pre><code>// DocumentEntity
+@ColumnInfo(defaultValue = &quot;0&quot;) val processedPages: Int = 0,
+
+// RecallDatabase
+@Database(entities = [DocumentEntity::class], version = 2, exportSchema = true,
+          autoMigrations = [AutoMigration(from = 1, to = 2)])
+
+// DocumentDao (new)
+@Query(&quot;SELECT * FROM documents WHERE id = :id AND userId = :userId&quot;)
+fun observeById(id: String, userId: String): Flow&lt;DocumentEntity?&gt;
+
+@Query(&quot;UPDATE documents SET status = :status, progress = :progress, processedPages = :processedPages, error = NULL WHERE id = :id&quot;)
+suspend fun updateProcessing(id: String, status: String, progress: Int, processedPages: Int)
+
+@Transaction
+suspend fun applyServerChange(server: DocumentEntity) {
+    val local = getById(server.id) ?: return          // new rows: the caller refreshes instead
+    upsert(mergeServerChange(local = local, server = server))
+}</code></pre>
+<p>The auto-migration adds the column with default 0 and keeps all rows, including uploads that exist only on this phone. Room exported <code>schemas/.../2.json</code>.</p></div>
+<div class="step">
+<span class="num">3.10</span><span class="title">DTO and mappers: processed_pages and error codes</span><br>
+<span class="file">core/data/.../document/DocumentDto.kt</span> <span class="file">core/data/.../document/DocumentMappers.kt</span>
+<div class="why"><b>Why here:</b> the remote data source, Realtime and the repository all convert through these.</div>
+<pre><code>// DocumentDto
+@SerialName(&quot;created_at&quot;) val createdAt: String = &quot;&quot;,
+@SerialName(&quot;processed_pages&quot;) val processedPages: Int = 0,
+
+// DocumentMappers
+internal val DocumentError.wireName: String get() = name.lowercase()
+
+internal fun String?.toDocumentError(): DocumentError? {
+    val code = this?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+    return DocumentError.entries.firstOrNull { it.wireName == code } ?: DocumentError.UNKNOWN
+}
+
+// DocumentEntity.toDocument()
+error = if (status.toDocumentStatus() == DocumentStatus.FAILED) error.toDocumentError() ?: DocumentError.UNKNOWN else null,
+processedPages = processedPages,
+// DocumentDto.toEntity()
+processedPages = processedPages.coerceAtLeast(0),</code></pre>
+<p>Unknown codes become <code>UNKNOWN</code> instead of crashing. An old error left on a document that is processing again is hidden. <code>createdAt</code> got a default because Realtime records may arrive without it.</p></div>
+<div class="step">
+<span class="num">3.11</span><span class="title">mergeServerChange: applying one Realtime update</span><br>
+<span class="file">core/data/.../document/RefreshPlan.kt</span>
+<div class="why"><b>Why here:</b> <code>DocumentDao.applyServerChange</code> (3.9) uses it.</div>
+<pre><code>internal fun mergeServerChange(local: DocumentEntity, server: DocumentEntity): DocumentEntity {
+    if (server.status == DocumentStatus.UPLOADING.wireName) return local   // this device owns uploads
+    return local.copy(
+        title = server.title,
+        pageCount = server.pageCount ?: local.pageCount,
+        status = server.status,
+        progress = server.progress,
+        error = server.error,
+        processedPages = server.processedPages,
+        isLocalOnly = false,
+    )
+}</code></pre>
+<p>Same rule as M2's <code>planRefresh</code> (server wins unless it still says uploading), but for a single row. It keeps the local id, user and creation time because a Realtime record's timestamp format may differ from Postgrest's.</p></div>
+<div class="step">
+<span class="num">3.12</span><span class="title">Remote data source: Realtime, reset, download, chunks, progress; plugins installed</span><br>
+<span class="file">core/data/.../document/DocumentChange.kt</span> <span class="file">core/data/.../document/DocumentRemoteDataSource.kt</span> <span class="file">core/data/.../supabase/SupabaseModule.kt</span>
+<div class="why"><b>Why here:</b> the worker and the repository call these.</div>
+<pre><code>// SupabaseModule
+install(Realtime)
+install(Functions)
+
+// DocumentChange
+internal sealed interface DocumentChange {
+    data class Updated(val row: DocumentDto) : DocumentChange
+    data object Other : DocumentChange        // insert or delete → refresh everything
+}
+
+// DocumentRemoteDataSource (new)
+suspend fun resetForProcessing(id: String)   // status extracting, progress 0, processed_pages 0, error null
+suspend fun updateProgress(id: String, progress: Int)
+suspend fun deleteChunks(documentId: String)
+suspend fun downloadPdf(storagePath: String): Result&lt;ByteArray, DataError.Network&gt; =
+    safeSupabaseCall { client.storage.from(BUCKET).downloadAuthenticated(storagePath) }
+
+fun documentChanges(userId: String): Flow&lt;DocumentChange&gt; = channelFlow {
+    val channel = client.channel(&quot;documents-$userId-${System.nanoTime()}&quot;)
+    val changes = channel.postgresChangeFlow&lt;PostgresAction&gt;(schema = &quot;public&quot;) {
+        table = TABLE
+        filter(&quot;user_id&quot;, FilterOperator.EQ, userId)
+    }
+    launch { changes.collect { action -&gt; send(if (action is PostgresAction.Update) DocumentChange.Updated(action.decodeRecord()) else DocumentChange.Other) } }
+    try {
+        channel.subscribe(blockUntilSubscribed = true)
+        awaitCancellation()
+    } finally {
+        withContext(NonCancellable) { runCatching { client.realtime.removeChannel(channel) } }
+    }
+}</code></pre>
+<p>All calls go through <code>safeSupabaseCall</code>, so failures come back as typed <code>DataError.Network</code>. The Realtime flow starts collecting <b>before</b> subscribing (so no event is missed) and always removes the channel when the screen stops listening.</p></div>
+<div class="step">
+<span class="num">3.13</span><span class="title">PdfFileStore: exists and write</span><br>
+<span class="file">core/data/.../document/PdfFileStore.kt</span>
+<div class="why"><b>Why here:</b> the worker restores a missing local copy from Storage.</div>
+<pre><code>suspend fun exists(id: String): Boolean = withContext(ioDispatcher) { file(id).exists() }
+
+suspend fun write(id: String, bytes: ByteArray) {
+    withContext(ioDispatcher) {
+        val target = file(id)
+        val temp = File(target.parentFile, &quot;${target.name}.tmp&quot;)
+        temp.writeBytes(bytes)
+        if (!temp.renameTo(target)) { temp.copyTo(target, overwrite = true); temp.delete() }
+    }
+}</code></pre>
+<p>Writing to a <code>.tmp</code> file and renaming means a crash never leaves a half-written PDF under the real name.</p></div>
+<div class="step">
+<span class="num">3.14</span><span class="title">PdfTextExtractor (PdfBox)</span><br>
+<span class="file">core/data/.../document/process/PdfTextExtractor.kt</span>
+<div class="why"><b>Why here:</b> first half of the worker.</div>
+<pre><code>internal data class ExtractError(val reason: DocumentError) : Error
+
+suspend fun extract(file: File, onPage: suspend (done: Int, total: Int) -&gt; Unit): Result&lt;List&lt;String&gt;, ExtractError&gt; =
+    withContext(ioDispatcher) {
+        PDFBoxResourceLoader.init(context)                    // idempotent
+        try {
+            PDDocument.load(file, MemoryUsageSetting.setupTempFileOnly()).use { document -&gt;
+                val total = document.numberOfPages
+                val stripper = PDFTextStripper()
+                val pages = ArrayList&lt;String&gt;(total)
+                for (page in 1..total) {
+                    ensureActive()                            // stop quickly if the work is cancelled
+                    stripper.startPage = page
+                    stripper.endPage = page
+                    pages += stripper.getText(document).orEmpty()
+                    onPage(page, total)
+                }
+                if (pages.none(::hasText)) Result.Error(ExtractError(DocumentError.NO_TEXT)) else Result.Success(pages)
+            }
+        } catch (e: CancellationException) { throw e
+        } catch (e: InvalidPasswordException) { Result.Error(ExtractError(DocumentError.PDF_LOCKED))
+        } catch (e: Exception) { Result.Error(ExtractError(DocumentError.EXTRACT_FAILED))
+        } catch (e: OutOfMemoryError) { Result.Error(ExtractError(DocumentError.EXTRACT_FAILED)) }
+    }</code></pre>
+<p><code>ExtractError</code> wraps the reason because the project's <code>Result</code> needs an error type that implements <code>Error</code>, and <code>core:model</code>'s <code>DocumentError</code> can't (it must stay free of domain types). PdfBox is initialised here instead of in <code>RecallApplication</code> so <code>:app</code> doesn't need to see <code>core:data</code> internals.</p></div>
+<div class="step">
+<span class="num">3.15</span><span class="title">ExtractedTextStore: the text cache</span><br>
+<span class="file">core/data/.../document/process/ExtractedTextStore.kt</span>
+<div class="why"><b>Why here:</b> lets retries skip extraction.</div>
+<pre><code>// filesDir/text/{id}.json = [&quot;page 1 text&quot;, &quot;page 2 text&quot;, ...]
+suspend fun read(id: String): List&lt;String&gt;?        // null if missing or unreadable → re-extract
+suspend fun write(id: String, pages: List&lt;String&gt;) // temp file + rename, like PdfFileStore
+suspend fun delete(id: String)
+suspend fun deleteAll()                            // sign-out</code></pre>
+</div>
+<div class="step">
+<span class="num">3.16</span><span class="title">planBatches: which pages are left</span><br>
+<span class="file">core/data/.../document/process/PageBatches.kt</span>
+<div class="why"><b>Why here:</b> a pure function, so it is easy to test (PageBatchesTest).</div>
+<pre><code>internal fun planBatches(totalPages: Int, processedPages: Int, batchSize: Int): List&lt;IntRange&gt; {
+    require(batchSize &gt; 0) { &quot;batchSize must be positive&quot; }
+    if (totalPages &lt;= 0) return emptyList()
+    val first = processedPages.coerceIn(0, totalPages) + 1
+    return (first..totalPages step batchSize).map { start -&gt; start..minOf(start + batchSize - 1, totalPages) }
+}
+// planBatches(45, 0, 20)  = [1..20, 21..40, 41..45]
+// planBatches(45, 23, 20) = [24..43, 44..45]</code></pre>
+</div>
+<div class="step">
+<span class="num">3.17</span><span class="title">IngestRemoteDataSource: calling the function</span><br>
+<span class="file">core/data/.../document/process/IngestRemoteDataSource.kt</span>
+<div class="why"><b>Why here:</b> the worker's second half sends batches through it.</div>
+<pre><code>@Serializable internal data class IngestPageDto(val page: Int, val text: String)
+@Serializable internal data class IngestRequestDto(
+    @SerialName(&quot;document_id&quot;) val documentId: String,
+    val pages: List&lt;IngestPageDto&gt;,
+    @SerialName(&quot;first_page&quot;) val firstPage: Int,
+    @SerialName(&quot;last_page&quot;) val lastPage: Int,
+    @SerialName(&quot;total_pages&quot;) val totalPages: Int,
+)
+@Serializable internal data class IngestResponseDto(val status: String, val progress: Int,
+    @SerialName(&quot;processed_pages&quot;) val processedPages: Int)
+
+suspend fun ingest(request: IngestRequestDto): Result&lt;IngestResponseDto, DataError.Network&gt; = safeSupabaseCall {
+    val response = client.functions.invoke(function = &quot;ingest&quot;, body = request)
+    json.decodeFromString&lt;IngestResponseDto&gt;(response.bodyAsText())
+}</code></pre>
+<p>Non-2xx answers become exceptions inside supabase-kt, and <code>safeSupabaseCall</code> maps their status code (400, 404, 409, 503 …) to <code>DataError.Network</code>.</p></div>
+<div class="step">
+<span class="num">3.18</span><span class="title">DocumentWorkScheduler (replaces UploadScheduler) and the upload worker</span><br>
+<span class="file">core/data/.../document/DocumentWorkScheduler.kt</span> <span class="file">core/data/.../document/upload/UploadDocumentWorker.kt</span>
+<div class="why"><b>Why here:</b> the process worker must run after the upload, in the same chain.</div>
+<pre><code>fun enqueueUploadAndProcess(documentId: String, replace: Boolean = false) {
+    workManager
+        .beginUniqueWork(uniqueName(documentId), policy(replace), request&lt;UploadDocumentWorker&gt;(documentId))
+        .then(request&lt;ProcessDocumentWorker&gt;(documentId))
+        .enqueue()
+}
+
+fun enqueueProcess(documentId: String) {
+    workManager.enqueueUniqueWork(uniqueName(documentId), ExistingWorkPolicy.REPLACE, request&lt;ProcessDocumentWorker&gt;(documentId))
+}
+
+fun cancelAll() {
+    workManager.cancelAllWorkByTag(TAG)               // &quot;document-work&quot;
+    workManager.cancelAllWorkByTag(LEGACY_UPLOAD_TAG) // M2&#x27;s &quot;document-upload&quot;
+}
+// request&lt;W&gt;(): input document_id, NetworkType.CONNECTED, exponential backoff 15 s, tag &quot;document-work&quot;</code></pre>
+<p>The upload worker only changed its imports: it reads <code>DocumentWorkScheduler.KEY_DOCUMENT_ID</code> and uses <code>DocumentError.UPLOAD_FAILED.wireName</code> / <code>FILE_MISSING.wireName</code> for its error codes, so both workers share one set of codes.</p></div>
+<div class="step">
+<span class="num">3.19</span><span class="title">ProcessDocumentWorker: the pipeline on the phone</span><br>
+<span class="file">core/data/.../document/process/ProcessDocumentWorker.kt</span>
+<div class="why"><b>Why here:</b> it uses everything from 3.12 to 3.18.</div>
+<pre><code>override suspend fun doWork(): Result {
+    val id = inputData.getString(DocumentWorkScheduler.KEY_DOCUMENT_ID) ?: return Result.failure()
+    val document = dao.getById(id) ?: return Result.failure()
+    when (document.status.toDocumentStatus()) {
+        DocumentStatus.EXTRACTING, DocumentStatus.EMBEDDING -&gt; Unit
+        else -&gt; return Result.success()                 // ready, failed or still uploading
+    }
+    return try {
+        val pages = textStore.read(id) ?: extract(document)   // Workflow B
+        embed(document, pages)                                // Workflow C
+        textStore.delete(id)
+        remote.fetchDocument(id)…let { dao.applyServerChange(it.toEntity()) }
+        Result.success()
+    } catch (stop: Stop) {
+        stop.result                                     // retry / failure / success decided below
+    }
+}
+
+private suspend fun embed(document: DocumentEntity, pages: List&lt;String&gt;) {
+    val server = remote.fetchDocument(id) …              // processed_pages = resume point
+    if (server.status.toDocumentStatus() == DocumentStatus.READY) return
+    dao.updateProcessing(id, EMBEDDING, processed * 100 / total, processed)
+    for (range in planBatches(total, processed, BATCH_PAGES)) {
+        when (val response = ingest.ingest(IngestRequestDto(id, range.map { IngestPageDto(it, pages[it - 1]) }, range.first, range.last, total))) {
+            is Success -&gt; dao.updateProcessing(id, response.data.status…, response.data.progress, response.data.processedPages)
+            is Error -&gt; when (response.error) {
+                NOT_FOUND -&gt; throw Stop(Result.failure())
+                CONFLICT -&gt; throw Stop(Result.success())
+                BAD_REQUEST, PAYLOAD_TOO_LARGE -&gt; fail(id, DocumentError.EMBED_FAILED)
+                else -&gt; retryOrFail(id, response.error, DocumentError.EMBED_FAILED)
+            }
+        }
+    }
+}
+
+private suspend fun retryOrFail(id: String, error: DataError.Network, code: DocumentError): Nothing =
+    if (error in RETRYABLE &amp;&amp; runAttemptCount + 1 &lt; MAX_ATTEMPTS) throw Stop(Result.retry()) else fail(id, code)</code></pre>
+<ul>
+<li><b><code>Stop</code></b> is a small private exception that carries the WorkManager result out of deep helper functions, so each helper can end the work in one line.</li>
+<li><b>MAX_ATTEMPTS = 5</b>, <b>BATCH_PAGES = 20</b>, server progress every <b>10 %</b> during extraction.</li>
+<li><code>RETRYABLE</code>: no internet, timeout, 429, 5xx, 503, unauthorized (the session may refresh), serialization, unknown.</li>
+</ul></div>
+<div class="step">
+<span class="num">3.20</span><span class="title">DocumentRepositoryImpl: observe one, live sync, retry, sign-out</span><br>
+<span class="file">core/data/.../document/DocumentRepositoryImpl.kt</span>
+<div class="why"><b>Why here:</b> it is the implementation of the interface from 3.8 and wires together 3.9–3.19.</div>
+<pre><code>override fun observeDocument(id: String): Flow&lt;Document?&gt; = remote.userId.flatMapLatest { userId -&gt;
+    if (userId == null) flowOf(null) else dao.observeById(id, userId).map { it?.toDocument() }
+}.distinctUntilChanged()
+
+override suspend fun syncProcessingUpdates() {
+    remote.userId.collectLatest { userId -&gt;
+        if (userId == null) return@collectLatest
+        dao.observeForUser(userId)
+            .map { rows -&gt; rows.any { it.status.toDocumentStatus().isInProgress } }
+            .distinctUntilChanged()
+            .collectLatest { anyInProgress -&gt; if (anyInProgress) followServer(userId) }
+    }
+}
+
+private suspend fun followServer(userId: String) = coroutineScope {
+    refresh()
+    val poll = launch { while (true) { delay(15_000); refresh() } }       // safety net
+    try {
+        remote.documentChanges(userId).collect { change -&gt;
+            when (change) {
+                is DocumentChange.Updated -&gt; dao.applyServerChange(change.row.toEntity())
+                DocumentChange.Other -&gt; refresh()
+            }
+        }
+    } catch (e: CancellationException) { throw e
+    } catch (e: Exception) {
+        poll.cancel()
+        while (true) { delay(5_000); refresh() }                           // Realtime failed → poll
+    }
+}
+
+override suspend fun retryProcessing(id: String): EmptyResult&lt;DataError&gt; {
+    // uploadUnfinished = local-only, or server says uploading, or error upload_failed
+    // uploadUnfinished &amp;&amp; local file exists → status uploading, enqueueUploadAndProcess(id, replace = true)
+    // else → resetForProcessing, deleteChunks, delete text cache, Room extracting/0/0, enqueueProcess(id)
+}
+
+override suspend fun clearLocalData() {
+    workScheduler.cancelAll(); dao.deleteAll(); files.deleteAll(); textStore.deleteAll()
+}</code></pre>
+</div>
+<div class="step">
+<span class="num">3.21</span><span class="title">Design system: icons, ProgressRing, StageRow, red DocThumb, error texts</span><br>
+<span class="file">core/designsystem/.../theme/RecallIcons.kt</span> <span class="file">core/designsystem/.../components/ProgressRing.kt</span> <span class="file">core/designsystem/.../components/StageRow.kt</span> <span class="file">core/designsystem/.../components/DocumentBits.kt</span> <span class="file">core/designsystem/.../util/DocumentErrorText.kt</span> <span class="file">core/designsystem/src/main/res/values/strings.xml</span>
+<div class="why"><b>Why here:</b> both features use these, so they live in the shared module (CLAUDE.md: shared components go in core:designsystem).</div>
+<pre><code>// RecallIcons: copied from tokens.css (.i-check, .i-x, .i-refresh, .i-alert); check and close use a 2.0 stroke
+val Check, Close, Refresh, Alert
+
+// ProgressRing: design .ring, 96 dp, accent colour, &quot;62%&quot; inside, animated, read as &quot;62 percent&quot;
+@Composable fun ProgressRing(percent: Int, modifier: Modifier = Modifier, size: Dp = 96.dp)
+
+// StageRow: design .step row
+enum class StageState { Done, Active, Waiting, Failed, Skipped }
+@Composable fun StageRow(number: Int, title: String, state: StageState, modifier: Modifier = Modifier,
+                         detail: String? = null, trailing: String? = null, progress: Float? = null)
+//   Done → green check, Active → amber spinning refresh + optional bar, Failed → red cross, Waiting/Skipped → grey number
+
+// DocThumb(isError = true) → errorContainer / error colours (the red &quot;PDF&quot; tile of a failed row)
+
+// DocumentErrorText.kt
+fun DocumentError.toTitleUiText(): UiText    // &quot;Scanned PDFs aren&#x27;t supported yet&quot;
+fun DocumentError.toMessageUiText(): UiText  // &quot;This PDF has no text layer. It looks like a scan…&quot;
+fun DocumentError.toShortUiText(): UiText    // &quot;Scanned PDFs aren&#x27;t supported&quot;</code></pre>
+<p>All colours come from the theme (<code>RecallTheme.extendedColors</code> for amber/green, <code>colorScheme.error</code> for red). New strings: <code>action_retry</code>, <code>stage_extracting/embedding/summarizing</code>, <code>cd_progress_percent</code>, and 21 <code>doc_error_*</code> texts.</p></div>
+<div class="step">
+<span class="num">3.22</span><span class="title">Library: contract, status line, ViewModel</span><br>
+<span class="file">feature/library/.../LibraryContract.kt</span> <span class="file">feature/library/.../DocumentStatusLine.kt</span> <span class="file">feature/library/.../LibraryViewModel.kt</span> <span class="file">feature/library/src/main/res/values/strings.xml</span>
+<div class="why"><b>Why here:</b> the screen (3.23) renders this state.</div>
+<pre><code>internal data class LibraryState(
+    /* … */
+    val processing: List&lt;DocumentUi&gt; = emptyList(),      // in progress
+    val needsAttention: List&lt;DocumentUi&gt; = emptyList(),  // failed
+    val recent: List&lt;DocumentUi&gt; = emptyList(),          // ready
+)
+internal data class DocumentUi(/* … */ val statusLine: UiText? = null, val isRetrying: Boolean = false)
+data class OnRetryClick(val documentId: String) : LibraryAction
+
+internal fun Document.statusLine(): UiText? = when (status) {
+    UPLOADING   -&gt; &quot;Uploading · 40%&quot;
+    EXTRACTING  -&gt; &quot;Extracting text · page 9 of 41&quot;   // page = progress × pages / 100 + 1, clamped to 1..pages
+    EMBEDDING   -&gt; &quot;Embedding passages · 62%&quot;
+    SUMMARIZING -&gt; &quot;Summarizing&quot;
+    FAILED      -&gt; (error ?: UNKNOWN).toShortUiText()
+    READY       -&gt; null                                  // the row shows &quot;48 pages · Yesterday&quot; instead
+}
+
+// LibraryViewModel
+val state = combine(observeAuthState(), documents, flags) { … rows split into the three lists … }
+    .whileCollected { syncProcessingUpdates() }
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryState())
+
+private fun retry(documentId: String) {
+    if (documentId in flags.value.retryingIds) return
+    flags.update { it.copy(retryingIds = it.retryingIds + documentId) }
+    viewModelScope.launch {
+        val result = retryProcessing(documentId)
+        flags.update { it.copy(retryingIds = it.retryingIds - documentId) }
+        result.onFailure { error -&gt; _events.send(LibraryEvent.ShowMessage(error.toUiText())) }
+    }
+}</code></pre>
+<p>(The <code>statusLine()</code> branches really return <code>UiText.StringResource(R.string.row_…, args)</code>; the quoted text is what the user sees.)</p></div>
+<div class="step">
+<span class="num">3.23</span><span class="title">Library: the row and the screen</span><br>
+<span class="file">feature/library/.../components/DocumentRow.kt</span> <span class="file">feature/library/.../LibraryScreen.kt</span> <span class="file">feature/library/.../LibraryNavGraph.kt</span>
+<div class="why"><b>Why here:</b> it shows the state from 3.22 and links to Detail.</div>
+<pre><code>@Composable
+internal fun DocumentRow(document: DocumentUi, onClick: () -&gt; Unit, onRetryClick: () -&gt; Unit, modifier: Modifier = Modifier) {
+    val isFailed = document.status == DocumentStatus.FAILED
+    LibraryCard(onClick = onClick, borderColor = if (isFailed) colors.error else colors.outlineVariant, …) {
+        DocThumb(label = &quot;PDF&quot;, isError = isFailed)
+        Column { title; statusLine ?: &quot;pages · time&quot;; badge + progress bar }
+        if (isFailed) RetryButton(title = document.title, isRetrying = document.isRetrying, onClick = onRetryClick)
+    }
+}
+
+// LibraryScreen: sections
+if (state.processing.isNotEmpty())     { SectionLabel(&quot;PROCESSING&quot;);      items(state.processing) { row(it) } }
+if (state.needsAttention.isNotEmpty()) { SectionLabel(&quot;NEEDS ATTENTION&quot;); items(state.needsAttention) { row(it) } }
+if (state.recent.isNotEmpty())         { RecentHeader();                  items(state.recent) { row(it) } }
+// header caption: &quot;3 documents in progress&quot; while anything is processing, otherwise the greeting
+
+// LibraryNavGraph
+fun NavGraphBuilder.libraryGraph(onSearchClick: () -&gt; Unit, onProfileClick: () -&gt; Unit, onDocumentClick: (documentId: String) -&gt; Unit)</code></pre>
+<p>Opening a document is plain click navigation, so it is a direct callback (no Event), as CLAUDE.md requires. A new preview shows the Processing layout.</p></div>
+<div class="step">
+<span class="num">3.24</span><span class="title">Detail: use case, contract, content mapper</span><br>
+<span class="file">feature/detail/.../domain/usecase/ObserveDocumentUseCase.kt</span> <span class="file">feature/detail/.../presentation/DetailContract.kt</span> <span class="file">feature/detail/.../presentation/DetailContentMapper.kt</span> <span class="file">feature/detail/src/main/res/values/strings.xml</span>
+<div class="why"><b>Why here:</b> the ViewModel (3.25) needs a use case and the state types.</div>
+<pre><code>internal class ObserveDocumentUseCase @Inject constructor(private val documentRepository: DocumentRepository) {
+    operator fun invoke(documentId: String): Flow&lt;Document?&gt; = documentRepository.observeDocument(documentId)
+}
+
+internal data class DetailState(val title: String = &quot;&quot;, val content: DetailContent = DetailContent.Loading, val isRetrying: Boolean = false)
+internal sealed interface DetailContent {
+    data object Loading
+    data class Processing(val status: DocumentStatus, val percent: Int, val stages: List&lt;StageUi&gt;)
+    data class Failed(val error: DocumentError, val stages: List&lt;StageUi&gt;)
+    data class Ready(val stages: List&lt;StageUi&gt;)
+}
+internal data class StageUi(val number: Int, val title: UiText, val state: StageState,
+                            val detail: UiText? = null, val trailing: UiText? = null, val progress: Float? = null)
+sealed interface DetailAction { data object OnRetryClick }
+sealed interface DetailEvent  { data object DocumentGone; data class ShowMessage(val message: UiText) }
+
+internal fun Document.toDetailContent(): DetailContent = when (status) {
+    UPLOADING  -&gt; Processing(stages = [extract Waiting, embed Waiting])
+    EXTRACTING -&gt; Processing(stages = [extract Active &quot;Page 25 of 48&quot; + bar, embed Waiting])
+    EMBEDDING  -&gt; Processing(stages = [extract Done &quot;48 of 48 pages&quot;, embed Active &quot;30 of 48 pages indexed&quot; + bar])
+    READY      -&gt; Ready([Done, Done])
+    FAILED     -&gt; Failed(error, failedStages(error))
+}
+// failedStages: UPLOAD_FAILED → [Skipped, Skipped]; EMBED_FAILED (or UNKNOWN with processedPages &gt; 0) → [Done, Failed &quot;Stopped after page N&quot;];
+//               everything else → [Failed &quot;Stopped&quot;, Skipped]</code></pre>
+<p>The ring shows the progress of the <b>current</b> stage, as in DetailProcessing.html (embedding 62 % → ring 62 %).</p></div>
+<div class="step">
+<span class="num">3.25</span><span class="title">Detail: ViewModel</span><br>
+<span class="file">feature/detail/.../presentation/DetailViewModel.kt</span>
+<pre><code>@HiltViewModel
+internal class DetailViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    observeDocument: ObserveDocumentUseCase,
+    private val retryProcessing: RetryProcessingUseCase,
+    private val syncProcessingUpdates: SyncProcessingUpdatesUseCase,
+) : ViewModel() {
+    private val documentId: String = checkNotNull(savedStateHandle[DetailRoute.ARG_DOCUMENT_ID])
+
+    private val document = observeDocument(documentId).onEach { document -&gt;
+        if (document != null) hasSeenDocument = true
+        else if (hasSeenDocument &amp;&amp; !hasSentGone) { hasSentGone = true; _events.send(DetailEvent.DocumentGone) }
+    }
+
+    val state = combine(document, isRetrying) { document, retrying -&gt;
+        if (document == null) DetailState(isRetrying = retrying)
+        else DetailState(title = document.title, content = document.toDetailContent(), isRetrying = retrying)
+    }.whileCollected { syncProcessingUpdates() }
+     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailState())
+}</code></pre>
+<ul>
+<li>The id is read from <code>SavedStateHandle</code> under the route's property name (<code>"documentId"</code>), which is how type-safe navigation stores it, and it survives process death.</li>
+<li>The screen only leaves when the document was <b>seen and then disappeared</b>. A null before that may just be the session still loading after process death.</li>
+<li><code>DocumentGone</code> is an Event because only the ViewModel knows it happened.</li>
+</ul></div>
+<div class="step">
+<span class="num">3.26</span><span class="title">Detail: screen, nav graph and wiring in :app</span><br>
+<span class="file">feature/detail/.../presentation/DetailScreen.kt</span> <span class="file">feature/detail/.../presentation/DetailNavGraph.kt</span> <span class="file">app/.../navigation/MainScaffold.kt</span>
+<div class="why"><b>Why here:</b> last: it needs everything above.</div>
+<pre><code>@Serializable data class DetailRoute(val documentId: String)
+fun NavGraphBuilder.detailGraph(onBack: () -&gt; Unit) { composable&lt;DetailRoute&gt; { DetailRoot(onBack = onBack) } }
+
+// DetailScreen: top bar (back + title, no tabs until M4), then
+when (val content = state.content) {
+    DetailContent.Loading       -&gt; LoadingBody()              // skeletons
+    is DetailContent.Processing -&gt; ProcessingBody(content)    // ring + badge + &quot;Reading your document&quot; + StageRows + summary skeleton + &quot;Keep browsing library&quot;
+    is DetailContent.Failed     -&gt; FailedBody(content, …)     // red alert circle, Failed badge, title + message, StageRows, &quot;Error: NO_TEXT&quot;, Retry
+    is DetailContent.Ready      -&gt; ReadyBody(content)         // Ready badge + &quot;Recall has read and indexed this document.&quot; (M4 replaces it)
+}
+
+// MainScaffold (:app)
+libraryGraph(…, onDocumentClick = { documentId -&gt; navController.navigate(DetailRoute(documentId)) { launchSingleTop = true } })
+detailGraph(onBack = { navController.popBackStack() })
+val showNavigationBar = currentDestination == null || TopLevelTab.entries.any(isSelected)   // hidden on Detail</code></pre>
+<p>Differences from the design, on purpose: no tabs yet (M4), no time-left estimate and no "we'll tell you when it's ready" (there are no notifications),
+no "Attempt 2 of 3", and the Replace file / Remove document buttons are hidden. Every state has light and dark previews.</p></div>
+<h3>Tests</h3>
+<table>
+<tr><th>File</th><th>What it checks</th></tr>
+<tr><td><code>core/testing/FakeDocumentRepository.kt</code></td><td>Fake for the new methods: <code>retryResult</code>, <code>retryGate</code> (to hold a retry "in flight"), <code>isSyncing</code>/<code>syncStarts</code>, <code>observeDocument</code>.</td></tr>
+<tr><td><code>PageBatchesTest</code></td><td>Full/short batches, exact multiples, resume mid-way and at an edge, resume past the end or negative, zero pages, zero batch size.</td></tr>
+<tr><td><code>ProcessingMappersTest</code></td><td>Error codes (case, spaces, unknown, blank), round-trips, failed without a code, hidden leftover error, negative <code>processed_pages</code>, Realtime merge rules.</td></tr>
+<tr><td><code>DocumentStatusLineTest</code></td><td>The page shown at 0 %, 21 %, 99 %, 100 % and for 1-page docs; missing page count; embedding; Ready.</td></tr>
+<tr><td><code>LibraryViewModelTest</code> (updated)</td><td>Each status lands in exactly one section, failed reasons, a second Retry tap ignored while running, failed Retry → message, sync only while observed.</td></tr>
+<tr><td><code>DetailContentMapperTest</code></td><td>Every status, every failure reason's stage, UNKNOWN with/without pages, unknown page count.</td></tr>
+<tr><td><code>DetailViewModelTest</code></td><td>Loading → processing → ready, a document that never appears, deletion closes once, double Retry, failed Retry, sync lifetime.</td></tr>
+</table>
+<p>Result: <b>206 tests, 0 failures</b> (149 before M3).</p>
+</section>
+<section class="part">
+<h2>Cheat sheet</h2>
+<h3>Who writes what</h3>
+<table>
+<tr><th>Field</th><th>Written by</th><th>When</th></tr>
+<tr><td><code>status = extracting</code></td><td>UploadDocumentWorker; Retry (<code>resetForProcessing</code>)</td><td>upload done; Retry</td></tr>
+<tr><td><code>progress</code> while extracting</td><td>ProcessDocumentWorker (Room every page, server every 10 %)</td><td>Workflow B</td></tr>
+<tr><td><code>status = embedding</code></td><td>worker (Room) and ingest (server, first batch)</td><td>Workflow C</td></tr>
+<tr><td><code>processed_pages</code>, <code>progress</code> while embedding</td><td>ingest</td><td>after each batch</td></tr>
+<tr><td><code>status = ready</code></td><td>ingest</td><td>last batch</td></tr>
+<tr><td><code>status = failed</code> + <code>error</code></td><td>the workers' <code>fail()</code></td><td>Workflow E</td></tr>
+<tr><td><code>chunks</code> rows</td><td>ingest only</td><td>each batch</td></tr>
+</table>
+
+<h3>Still to verify</h3>
+<ul>
+<li>The device demo: upload a ~20-page text PDF → Extracting → Embedding → Ready; a scanned PDF → Failed; airplane mode during embedding → resumes.</li>
+<li>The live Gemini call (request shape and your key) runs for the first time during that demo. If it fails, the <code>ingest</code> logs show why.</li>
+<li>The Deno chunker tests (Deno isn't installed here).</li>
+</ul>
+
+<h3>What comes in M4</h3>
+<p>The <code>summarize</code> function as the last pipeline step (status <code>summarizing</code> before <code>ready</code>), the Detail Summary / Details tabs, and delete
+(which will also bring back the hidden "Remove document" button).</p>
+</section>
+</body></html>

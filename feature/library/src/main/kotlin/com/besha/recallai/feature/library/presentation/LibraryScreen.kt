@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,7 +41,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -54,6 +58,7 @@ import com.besha.recallai.core.designsystem.theme.PillShape
 import com.besha.recallai.core.designsystem.theme.RecallIcons
 import com.besha.recallai.core.designsystem.theme.RecallTheme
 import com.besha.recallai.core.designsystem.util.ObserveAsEvents
+import com.besha.recallai.core.designsystem.util.UiText
 import com.besha.recallai.core.model.DocumentStatus
 import com.besha.recallai.feature.library.R
 import com.besha.recallai.feature.library.domain.RelativeTime
@@ -69,6 +74,7 @@ private const val PDF_MIME_TYPE = "application/pdf"
 internal fun LibraryRoot(
     onSearchClick: () -> Unit,
     onProfileClick: () -> Unit,
+    onDocumentClick: (documentId: String) -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -94,6 +100,7 @@ internal fun LibraryRoot(
         onAction = viewModel::onAction,
         onSearchClick = onSearchClick,
         onProfileClick = onProfileClick,
+        onDocumentClick = onDocumentClick,
         onUploadPdfClick = {
             viewModel.onAction(LibraryAction.OnAddSheetDismiss)
             pdfPicker.launch(arrayOf(PDF_MIME_TYPE))
@@ -109,6 +116,7 @@ internal fun LibraryScreen(
     onAction: (LibraryAction) -> Unit,
     onSearchClick: () -> Unit,
     onProfileClick: () -> Unit,
+    onDocumentClick: (documentId: String) -> Unit,
     onUploadPdfClick: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -164,14 +172,27 @@ internal fun LibraryScreen(
                         )
                     }
                     else -> {
-                        item(key = "recent") { RecentHeader() }
-                        items(state.documents, key = { it.id }) { document ->
+                        val row: @Composable LazyItemScope.(DocumentUi) -> Unit = { document ->
                             DocumentRow(
                                 document = document,
+                                onClick = { onDocumentClick(document.id) },
+                                onRetryClick = { onAction(LibraryAction.OnRetryClick(document.id)) },
                                 modifier = Modifier
                                     .padding(horizontal = 20.dp)
                                     .animateItem(),
                             )
+                        }
+                        if (state.processing.isNotEmpty()) {
+                            item(key = "processing") { SectionLabel(stringResource(R.string.section_processing)) }
+                            items(state.processing, key = { it.id }) { row(it) }
+                        }
+                        if (state.needsAttention.isNotEmpty()) {
+                            item(key = "attention") { SectionLabel(stringResource(R.string.section_needs_attention)) }
+                            items(state.needsAttention, key = { it.id }) { row(it) }
+                        }
+                        if (state.recent.isNotEmpty()) {
+                            item(key = "recent") { RecentHeader() }
+                            items(state.recent, key = { it.id }) { row(it) }
                         }
                     }
                 }
@@ -239,6 +260,9 @@ private fun LibraryHeader(state: LibraryState, onProfileClick: () -> Unit) {
 
 @Composable
 private fun greeting(state: LibraryState): String {
+    // While anything is processing, the caption counts it (LibraryProcessing.html).
+    val inProgress = state.processing.size
+    if (inProgress > 0) return pluralStringResource(R.plurals.documents_in_progress, inProgress, inProgress)
     val name = state.firstName
     // The empty-library design says "Welcome" instead of the time-of-day greeting.
     if (state.isEmpty) {
@@ -280,6 +304,20 @@ private fun SearchBarButton(onClick: () -> Unit) {
             )
         }
     }
+}
+
+/** Section label (`.lbl`): "Processing", "Needs attention". */
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.outline,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .semantics { heading() },
+    )
 }
 
 @Composable
@@ -395,10 +433,39 @@ private fun IllustrationCard(modifier: Modifier) {
     ) {}
 }
 
-private val previewDocuments = listOf(
-    DocumentUi("1", "Learning Science — Ch. 3–6", 48, RelativeTime.JustNow, DocumentStatus.UPLOADING, 0.62f),
-    DocumentUi("2", "Q3 Product Strategy", 22, RelativeTime.Yesterday, DocumentStatus.READY, null),
-    DocumentUi("3", "Biochemistry Ch. 4 — Enzymes", 41, RelativeTime.MinutesAgo(12), DocumentStatus.EXTRACTING, 0f),
+private val previewProcessing = listOf(
+    DocumentUi(
+        id = "1",
+        title = "Biochemistry Ch. 4 — Enzymes",
+        pageCount = 41,
+        addedAt = RelativeTime.MinutesAgo(12),
+        status = DocumentStatus.EXTRACTING,
+        progress = 0.22f,
+        statusLine = UiText.DynamicString("Extracting text · page 9 of 41"),
+    ),
+    DocumentUi(
+        id = "2",
+        title = "Learning Science — Ch. 3–6",
+        pageCount = 48,
+        addedAt = RelativeTime.JustNow,
+        status = DocumentStatus.EMBEDDING,
+        progress = 0.62f,
+        statusLine = UiText.DynamicString("Embedding passages · 62%"),
+    ),
+)
+private val previewFailed = listOf(
+    DocumentUi(
+        id = "3",
+        title = "Annual Report 2025",
+        pageCount = 30,
+        addedAt = RelativeTime.HoursAgo(3),
+        status = DocumentStatus.FAILED,
+        progress = null,
+        statusLine = UiText.DynamicString("Password-protected"),
+    ),
+)
+private val previewReady = listOf(
+    DocumentUi("4", "Q3 Product Strategy", 22, RelativeTime.Yesterday, DocumentStatus.READY, null),
 )
 
 @Composable
@@ -409,6 +476,7 @@ private fun LibraryScreenPreview(state: LibraryState) {
             onAction = {},
             onSearchClick = {},
             onProfileClick = {},
+            onDocumentClick = {},
             onUploadPdfClick = {},
         )
     }
@@ -418,7 +486,22 @@ private fun LibraryScreenPreview(state: LibraryState) {
 @Composable
 private fun LibraryListPreview() {
     LibraryScreenPreview(
-        LibraryState(firstName = "Amira", avatarInitial = "A", documents = previewDocuments, isLoading = false),
+        LibraryState(firstName = "Amira", avatarInitial = "A", recent = previewReady, isLoading = false),
+    )
+}
+
+@PreviewLightDark
+@Composable
+private fun LibraryProcessingPreview() {
+    LibraryScreenPreview(
+        LibraryState(
+            firstName = "Amira",
+            avatarInitial = "A",
+            processing = previewProcessing,
+            needsAttention = previewFailed,
+            recent = previewReady,
+            isLoading = false,
+        ),
     )
 }
 
@@ -441,7 +524,7 @@ private fun LibraryImportingPreview() {
         LibraryState(
             firstName = null,
             avatarInitial = "Z",
-            documents = previewDocuments,
+            recent = previewReady,
             isLoading = false,
             isImporting = true,
             timeOfDay = TimeOfDay.EVENING,

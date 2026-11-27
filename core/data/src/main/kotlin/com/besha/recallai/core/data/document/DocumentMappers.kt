@@ -2,6 +2,7 @@ package com.besha.recallai.core.data.document
 
 import com.besha.recallai.core.data.database.DocumentEntity
 import com.besha.recallai.core.model.Document
+import com.besha.recallai.core.model.DocumentError
 import com.besha.recallai.core.model.DocumentStatus
 import java.time.OffsetDateTime
 
@@ -11,6 +12,15 @@ internal val DocumentStatus.wireName: String get() = name.lowercase()
 /** Unknown values (e.g. a status added on the server later) show as failed instead of crashing. */
 internal fun String.toDocumentStatus(): DocumentStatus =
     DocumentStatus.entries.firstOrNull { it.wireName == trim().lowercase() } ?: DocumentStatus.FAILED
+
+/** The lower-case error code stored in Supabase and Room (e.g. `no_text`). */
+internal val DocumentError.wireName: String get() = name.lowercase()
+
+/** Unknown or blank codes map to [DocumentError.UNKNOWN]; null stays null. */
+internal fun String?.toDocumentError(): DocumentError? {
+    val code = this?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+    return DocumentError.entries.firstOrNull { it.wireName == code } ?: DocumentError.UNKNOWN
+}
 
 /** Postgres `timestamptz` (ISO-8601 with offset) → epoch millis; 0 when it can't be parsed. */
 internal fun parseTimestampMillis(value: String): Long =
@@ -36,6 +46,7 @@ internal fun DocumentDto.toEntity(): DocumentEntity = DocumentEntity(
     error = error,
     createdAtMillis = parseTimestampMillis(createdAt),
     isLocalOnly = false,
+    processedPages = processedPages.coerceAtLeast(0),
 )
 
 internal fun DocumentEntity.toInsertDto(): DocumentInsertDto = DocumentInsertDto(
@@ -58,4 +69,11 @@ internal fun DocumentEntity.toDocument(): Document = Document(
     status = status.toDocumentStatus(),
     progress = progress.coerceIn(0, 100),
     createdAtMillis = createdAtMillis,
+    // A leftover error on a document that is processing again is not shown.
+    error = if (status.toDocumentStatus() == DocumentStatus.FAILED) {
+        error.toDocumentError() ?: DocumentError.UNKNOWN
+    } else {
+        null
+    },
+    processedPages = processedPages,
 )

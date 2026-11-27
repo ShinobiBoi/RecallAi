@@ -1,5 +1,6 @@
 package com.besha.recallai.core.data.network
 
+import com.besha.recallai.core.data.log.DataLog
 import com.besha.recallai.core.domain.util.DataError
 import com.besha.recallai.core.domain.util.Result
 import io.github.jan.supabase.exceptions.HttpRequestException
@@ -20,7 +21,10 @@ internal suspend inline fun <T> safeSupabaseCall(execute: () -> T): Result<T, Da
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Result.Error(e.toNetworkError())
+        val error = e.toNetworkError()
+        // The exception message carries the server's reason, e.g. "permission denied for table documents".
+        DataLog.w(DataLog.NET, "Supabase call failed -> $error (${e::class.simpleName}): ${e.message}", e)
+        Result.Error(error)
     }
 
 /** Timeouts are IOExceptions too, so they are matched first. */

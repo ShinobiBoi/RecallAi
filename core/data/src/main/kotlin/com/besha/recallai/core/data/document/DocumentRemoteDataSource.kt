@@ -10,11 +10,23 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.decodeRecord
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
 import io.github.jan.supabase.storage.UploadStatus
 import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.storage.uploadAsFlow
 import io.ktor.http.ContentType
+import com.besha.recallai.core.model.DocumentStatus
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -72,6 +84,64 @@ internal class DocumentRemoteDataSource @Inject constructor(
         }
     }.asEmptyResult()
 
+    /** Back to the start of processing (Retry): extracting, nothing processed, no error. */
+    suspend fun resetForProcessing(id: String): EmptyResult<DataError.Network> = safeSupabaseCall {
+        client.from(TABLE).update({
+            set("status", DocumentStatus.EXTRACTING.wireName)
+            set("progress", 0)
+            set("processed_pages", 0)
+            set("error", null as String?)
+        }) {
+            filter { eq("id", id) }
+        }
+    }.asEmptyResult()
+
+    /** Progress only (extraction runs on the device). */
+    suspend fun updateProgress(id: String, progress: Int): EmptyResult<DataError.Network> = safeSupabaseCall {
+        client.from(TABLE).update({ set("progress", progress) }) {
+            filter { eq("id", id) }
+        }
+    }.asEmptyResult()
+
+    /** Removes a document's chunks so a retry starts clean. */
+    suspend fun deleteChunks(documentId: String): EmptyResult<DataError.Network> = safeSupabaseCall {
+        client.from(CHUNKS_TABLE).delete { filter { eq("document_id", documentId) } }
+    }.asEmptyResult()
+
+    /** The stored PDF, for re-processing when the local copy is gone. */
+    suspend fun downloadPdf(storagePath: String): Result<ByteArray, DataError.Network> = safeSupabaseCall {
+        client.storage.from(BUCKET).downloadAuthenticated(storagePath)
+    }
+
+    /**
+     * The user's `documents` changes over Realtime. Updates carry the row; inserts and deletes come as
+     * [DocumentChange.Other] (the caller refreshes). Fails if the channel can't subscribe.
+     */
+    fun documentChanges(userId: String): Flow<DocumentChange> = channelFlow {
+        val channel = client.channel("documents-$userId-${System.nanoTime()}")
+        val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+            table = TABLE
+            filter("user_id", FilterOperator.EQ, userId)
+        }
+        // Collect before subscribing, so no event between the two is missed.
+        launch {
+            changes.collect { action ->
+                send(
+                    when (action) {
+                        is PostgresAction.Update -> DocumentChange.Updated(action.decodeRecord<DocumentDto>())
+                        else -> DocumentChange.Other
+                    },
+                )
+            }
+        }
+        try {
+            channel.subscribe(blockUntilSubscribed = true)
+            awaitCancellation()
+        } finally {
+            withContext(NonCancellable) { runCatching { client.realtime.removeChannel(channel) } }
+        }
+    }
+
     /** Uploads (or overwrites, on retry) the PDF and reports progress as 0–100. */
     suspend fun uploadPdf(
         storagePath: String,
@@ -93,5 +163,6 @@ internal class DocumentRemoteDataSource @Inject constructor(
     private companion object {
         const val TABLE = "documents"
         const val BUCKET = "pdfs"
+        const val CHUNKS_TABLE = "chunks"
     }
 }

@@ -88,6 +88,21 @@ internal class PdfFileStore @Inject constructor(
         withContext(ioDispatcher) { File(context.filesDir, DIRECTORY).deleteRecursively() }
     }
 
+    suspend fun exists(id: String): Boolean = withContext(ioDispatcher) { file(id).exists() }
+
+    /** Restores a local copy (e.g. downloaded from Storage for re-processing). Writes atomically. */
+    suspend fun write(id: String, bytes: ByteArray) {
+        withContext(ioDispatcher) {
+            val target = file(id)
+            val temp = File(target.parentFile, "${target.name}.tmp")
+            temp.writeBytes(bytes)
+            if (!temp.renameTo(target)) {
+                temp.copyTo(target, overwrite = true)
+                temp.delete()
+            }
+        }
+    }
+
     suspend fun readBytes(id: String): ByteArray? = withContext(ioDispatcher) {
         file(id).takeIf { it.exists() }?.readBytes()
     }
