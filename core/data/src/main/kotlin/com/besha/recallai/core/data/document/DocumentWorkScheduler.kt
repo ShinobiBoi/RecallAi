@@ -37,6 +37,11 @@ internal class DocumentWorkScheduler @Inject constructor(
         )
     }
 
+    /** Stops whatever is queued or running for one document (delete). */
+    fun cancel(documentId: String) {
+        workManager.cancelUniqueWork(uniqueName(documentId))
+    }
+
     fun cancelAll() {
         workManager.cancelAllWorkByTag(TAG)
         workManager.cancelAllWorkByTag(LEGACY_UPLOAD_TAG)

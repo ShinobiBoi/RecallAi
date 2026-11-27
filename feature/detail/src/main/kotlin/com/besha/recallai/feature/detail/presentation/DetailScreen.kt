@@ -16,6 +16,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -57,6 +63,12 @@ import com.besha.recallai.core.designsystem.util.toTitleUiText
 import com.besha.recallai.core.model.DocumentError
 import com.besha.recallai.core.model.DocumentStatus
 import com.besha.recallai.feature.detail.R
+import com.besha.recallai.feature.detail.presentation.components.DeleteDocumentDialog
+import com.besha.recallai.feature.detail.presentation.components.DetailsSection
+import com.besha.recallai.feature.detail.presentation.components.DocumentHeader
+import com.besha.recallai.feature.detail.presentation.components.PreviewInfo
+import com.besha.recallai.feature.detail.presentation.components.PreviewSummary
+import com.besha.recallai.feature.detail.presentation.components.SummarySection
 import kotlinx.coroutines.launch
 import com.besha.recallai.core.designsystem.R as DesignSystemR
 
@@ -87,7 +99,7 @@ internal fun DetailRoot(
     )
 }
 
-/** M3 Detail: top bar + one of Loading / Processing / Failed / Ready. No tabs until M4. */
+/** Top bar + one of Loading / Processing / Failed / Ready (Summary and Details tabs). */
 @Composable
 internal fun DetailScreen(
     state: DetailState,
@@ -111,11 +123,20 @@ internal fun DetailScreen(
                 is DetailContent.Failed -> FailedBody(
                     content = content,
                     isRetrying = state.isRetrying,
+                    isDeleting = state.isDeleting,
                     onRetry = { onAction(DetailAction.OnRetryClick) },
+                    onRemove = { onAction(DetailAction.OnDeleteClick) },
                 )
-                is DetailContent.Ready -> ReadyBody(content)
+                is DetailContent.Ready -> ReadyBody(content, state, onAction)
             }
         }
+    }
+    if (state.isDeleteDialogVisible) {
+        DeleteDocumentDialog(
+            title = state.title,
+            onConfirm = { onAction(DetailAction.OnDeleteConfirm) },
+            onDismiss = { onAction(DetailAction.OnDeleteDismiss) },
+        )
     }
 }
 
@@ -206,9 +227,15 @@ private fun ProcessingBody(content: DetailContent.Processing, onKeepBrowsing: ()
     }
 }
 
-/** DetailFailed.html, without "Replace file" and "Remove document" (delete arrives in M4). */
+/** DetailFailed.html, without "Replace file". */
 @Composable
-private fun FailedBody(content: DetailContent.Failed, isRetrying: Boolean, onRetry: () -> Unit) {
+private fun FailedBody(
+    content: DetailContent.Failed,
+    isRetrying: Boolean,
+    isDeleting: Boolean,
+    onRetry: () -> Unit,
+    onRemove: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize()) {
         Column(
@@ -259,40 +286,91 @@ private fun FailedBody(content: DetailContent.Failed, isRetrying: Boolean, onRet
             text = stringResource(DesignSystemR.string.action_retry),
             onClick = onRetry,
             isLoading = isRetrying,
+            enabled = !isDeleting,
             leadingIcon = RecallIcons.Refresh,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            modifier = Modifier.padding(horizontal = 20.dp),
         )
+        TextButton(
+            onClick = onRemove,
+            enabled = !isDeleting && !isRetrying,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.action_remove_document),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
     }
 }
 
-/** M3 placeholder for a Ready document; M4 replaces it with the Summary / Details tabs. */
+/** DetailSummary.html / DetailInfo.html: header, then the Summary or Details tab (Ask arrives in M6). */
 @Composable
-private fun ReadyBody(content: DetailContent.Ready) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        StageCard {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                DocumentStatusBadge(DocumentStatus.READY)
-                Text(
-                    text = stringResource(R.string.ready_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp),
+private fun ReadyBody(content: DetailContent.Ready, state: DetailState, onAction: (DetailAction) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        DetailTabs(selected = state.selectedTab, onSelect = { onAction(DetailAction.OnTabSelect(it)) })
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 18.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            DocumentHeader(info = content.info, status = content.status)
+            when (state.selectedTab) {
+                DetailTab.SUMMARY -> SummarySection(
+                    summary = content.summary,
+                    isRequesting = state.isRequestingSummary,
+                    onGenerate = { onAction(DetailAction.OnGenerateSummaryClick) },
+                )
+                DetailTab.DETAILS -> DetailsSection(
+                    info = content.info,
+                    status = content.status,
+                    isDeleting = state.isDeleting,
+                    onDelete = { onAction(DetailAction.OnDeleteClick) },
                 )
             }
-            StageList(content.stages)
         }
-        Text(
-            text = stringResource(R.string.summary_placeholder).uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline,
-        )
     }
+}
+
+/** The design's `.tabs`: left-aligned tabs with an accent underline. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DetailTabs(selected: DetailTab, onSelect: (DetailTab) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    PrimaryScrollableTabRow(
+        selectedTabIndex = selected.ordinal,
+        containerColor = colors.background,
+        contentColor = colors.primary,
+        edgePadding = 4.dp,
+        divider = { HorizontalDivider(color = colors.outlineVariant) },
+        modifier = Modifier.padding(top = 4.dp),
+    ) {
+        DetailTab.entries.forEach { tab ->
+            Tab(
+                selected = tab == selected,
+                onClick = { onSelect(tab) },
+                selectedContentColor = colors.primary,
+                unselectedContentColor = colors.onSurfaceVariant,
+                text = {
+                    Text(
+                        text = stringResource(tab.label()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (tab == selected) FontWeight.SemiBold else FontWeight.Medium,
+                    )
+                },
+            )
+        }
+    }
+}
+
+private fun DetailTab.label(): Int = when (this) {
+    DetailTab.SUMMARY -> R.string.tab_summary
+    DetailTab.DETAILS -> R.string.tab_details
 }
 
 @Composable
@@ -386,6 +464,7 @@ private fun DetailProcessingPreview() {
                 stages = listOf(
                     previewStage(1, "Extracting text", StageState.Done, "48 of 48 pages", "Done"),
                     previewStage(2, "Embedding passages", StageState.Active, "30 of 48 pages indexed", "Now", 0.62f),
+                    previewStage(3, "Summarizing", StageState.Waiting, trailing = "Waiting"),
                 ),
             ),
         ),
@@ -403,6 +482,7 @@ private fun DetailFailedPreview() {
                 stages = listOf(
                     previewStage(1, "Extracting text", StageState.Failed, "Stopped"),
                     previewStage(2, "Embedding passages", StageState.Skipped, trailing = "Skipped"),
+                    previewStage(3, "Summarizing", StageState.Skipped, trailing = "Skipped"),
                 ),
             ),
         ),
@@ -414,13 +494,31 @@ private fun DetailFailedPreview() {
 private fun DetailReadyPreview() {
     DetailPreview(
         DetailState(
+            title = "Learning Science — Ch. 3–6",
+            content = DetailContent.Ready(DocumentStatus.READY, PreviewInfo, PreviewSummary),
+        ),
+    )
+}
+
+@PreviewLightDark
+@Composable
+private fun DetailDetailsTabPreview() {
+    DetailPreview(
+        DetailState(
+            title = "Learning Science — Ch. 3–6",
+            content = DetailContent.Ready(DocumentStatus.READY, PreviewInfo, PreviewSummary),
+            selectedTab = DetailTab.DETAILS,
+        ),
+    )
+}
+
+@PreviewLightDark
+@Composable
+private fun DetailWritingSummaryPreview() {
+    DetailPreview(
+        DetailState(
             title = "Q3 Product Strategy",
-            content = DetailContent.Ready(
-                stages = listOf(
-                    previewStage(1, "Extracting text", StageState.Done, "22 of 22 pages", "Done"),
-                    previewStage(2, "Embedding passages", StageState.Done, trailing = "Done"),
-                ),
-            ),
+            content = DetailContent.Ready(DocumentStatus.SUMMARIZING, PreviewInfo, SummaryUi.Writing),
         ),
     )
 }

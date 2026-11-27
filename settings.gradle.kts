@@ -25,4 +25,4 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 rootProject.name = "RecallAi"
 include(":app")
 include(":core:model", ":core:domain", ":core:data", ":core:designsystem", ":core:testing")
-include(":feature:auth", ":feature:onboarding", ":feature:profile", ":feature:library", ":feature:detail")
+include(":feature:auth", ":feature:onboarding", ":feature:profile", ":feature:library", ":feature:detail", ":feature:search")

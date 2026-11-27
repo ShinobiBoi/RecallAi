@@ -9,11 +9,16 @@ import androidx.room.RoomDatabase
  * server yet); anything else falls back to a destructive migration, which is fine because it is re-fetched.
  */
 @Database(
-    entities = [DocumentEntity::class],
-    version = 2,
+    entities = [DocumentEntity::class, RecentSearchEntity::class],
+    version = 4,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)], // v2: documents.processedPages
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), // v2: documents.processedPages
+        AutoMigration(from = 2, to = 3), // v3: documents.summaryJson, summaryError, chunkCount
+        AutoMigration(from = 3, to = 4), // v4: recent_searches (M5)
+    ],
 )
 internal abstract class RecallDatabase : RoomDatabase() {
     abstract fun documentDao(): DocumentDao
+    abstract fun recentSearchDao(): RecentSearchDao
 }

@@ -119,6 +119,14 @@ object RecallIcons {
         strokeIcon("Alert", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 7v6M12 16.5v.5")
     }
 
+    val Clock: ImageVector by lazy {
+        strokeIcon("Clock", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 7v5l3 2")
+    }
+
+    val Trash: ImageVector by lazy {
+        strokeIcon("Trash", "M4 7h16M9 7V4.5h6V7M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5L18 7M10 11v6M14 11v6")
+    }
+
     private const val EYE_OUTLINE = "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"
     private const val EYE_PUPIL = "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"
 

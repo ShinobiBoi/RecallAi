@@ -1,8 +1,10 @@
-// POST /ingest: chunk + embed + store one batch of a document's pages (PLAN §6, M3).
+// POST /ingest: chunk + embed + store one batch of a document's pages (PLAN §6, M3; summary hand-off M4).
 //
 // Body: { document_id, pages: [{ page, text }], first_page, last_page, total_pages }
 // The app sends batches in page order; each call is idempotent, so a retried batch replaces its rows.
 // Runs with the caller's JWT, so RLS applies: no service-role key is used.
+//
+// The last batch hands over to the summary step: status = summarizing (M4), then the app calls /summarize.
 //
 // Responses: 200 { status, progress, processed_pages }
 //            400 bad_request (don't retry) · 401 unauthorized · 404 not_found (document gone)
@@ -100,8 +102,9 @@ Deno.serve(async (req) => {
   if (docError) return json(503, { error: "db_failed" });
   if (!doc) return json(404, { error: "not_found" });
 
-  if (doc.status === "ready") {
-    return json(200, { status: "ready", progress: 100, processed_pages: doc.processed_pages });
+  // Already past embedding (a re-sent last batch): report where it is.
+  if (doc.status === "ready" || doc.status === "summarizing") {
+    return json(200, { status: doc.status, progress: 100, processed_pages: doc.processed_pages });
   }
   if (doc.status !== "extracting" && doc.status !== "embedding") {
     return json(409, { error: "not_processing", status: doc.status });
@@ -162,13 +165,28 @@ Deno.serve(async (req) => {
     }
   }
 
+  // "Passages indexed" on the Details tab.
+  const { count, error: countError } = await supabase
+    .from("chunks")
+    .select("id", { count: "exact", head: true })
+    .eq("document_id", document_id);
+  if (countError) return json(503, { error: "db_failed" });
+
   const done = last_page >= total_pages;
   const update = done
-    ? { status: "ready", progress: 100, processed_pages: last_page, error: null }
+    ? {
+      status: "summarizing",
+      progress: 100,
+      processed_pages: last_page,
+      chunk_count: count ?? 0,
+      error: null,
+      summary_error: null,
+    }
     : {
       status: "embedding",
       progress: Math.floor((last_page * 100) / total_pages),
       processed_pages: last_page,
+      chunk_count: count ?? 0,
     };
   const { error: updateError } = await supabase.from("documents").update(update).eq("id", document_id);
   if (updateError) return json(503, { error: "db_failed" });

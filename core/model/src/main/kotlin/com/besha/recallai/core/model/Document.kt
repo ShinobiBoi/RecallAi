@@ -15,6 +15,12 @@ data class Document(
     val error: DocumentError? = null,
     /** Pages already chunked and embedded by the server (the resume point for processing). */
     val processedPages: Int = 0,
+    /** The AI summary; null until the summary step has run (or when it failed, see [summaryFailed]). */
+    val summary: DocumentSummary? = null,
+    /** The summary step gave up on this (still Ready) document; "Try again" requests a new one. */
+    val summaryFailed: Boolean = false,
+    /** Stored passages ("Passages indexed"). */
+    val chunkCount: Int = 0,
 )
 
 /** Pipeline stages, in order. Matches the `documents.status` check constraint in Supabase. */

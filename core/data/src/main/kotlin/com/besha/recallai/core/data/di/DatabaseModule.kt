@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.work.WorkManager
 import com.besha.recallai.core.data.database.DocumentDao
 import com.besha.recallai.core.data.database.RecallDatabase
+import com.besha.recallai.core.data.database.RecentSearchDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -25,6 +26,9 @@ internal object DatabaseModule {
 
     @Provides
     fun provideDocumentDao(database: RecallDatabase): DocumentDao = database.documentDao()
+
+    @Provides
+    fun provideRecentSearchDao(database: RecallDatabase): RecentSearchDao = database.recentSearchDao()
 
     /** Initialised on demand with the HiltWorkerFactory from RecallApplication. */
     @Provides

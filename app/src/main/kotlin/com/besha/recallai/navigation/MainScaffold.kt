@@ -30,6 +30,8 @@ import androidx.navigation.compose.rememberNavController
 import com.besha.recallai.R
 import com.besha.recallai.core.designsystem.components.EmptyPlaceholder
 import com.besha.recallai.core.designsystem.theme.RecallIcons
+import com.besha.recallai.feature.search.presentation.SearchRoute
+import com.besha.recallai.feature.search.presentation.searchGraph
 import com.besha.recallai.feature.detail.presentation.DetailRoute
 import com.besha.recallai.feature.detail.presentation.detailGraph
 import com.besha.recallai.feature.library.presentation.LibraryRoute
@@ -88,13 +90,11 @@ fun MainScaffold(modifier: Modifier = Modifier) {
                 },
             )
             detailGraph(onBack = { navController.popBackStack() })
-            composable<SearchRoute> {
-                EmptyPlaceholder(
-                    icon = RecallIcons.Search,
-                    title = stringResource(R.string.search_placeholder_title),
-                    body = stringResource(R.string.search_placeholder_body),
-                )
-            }
+            searchGraph(
+                onDocumentClick = { documentId ->
+                    navController.navigate(DetailRoute(documentId)) { launchSingleTop = true }
+                },
+            )
             composable<AskRoute> {
                 EmptyPlaceholder(
                     icon = RecallIcons.Chat,

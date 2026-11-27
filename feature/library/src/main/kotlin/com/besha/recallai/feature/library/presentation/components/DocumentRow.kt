@@ -41,12 +41,9 @@ import com.besha.recallai.core.designsystem.theme.RecallTheme
 import com.besha.recallai.core.designsystem.util.UiText
 import com.besha.recallai.core.model.DocumentStatus
 import com.besha.recallai.feature.library.R
-import com.besha.recallai.feature.library.domain.RelativeTime
+import com.besha.recallai.core.designsystem.util.relativeTimeText
+import com.besha.recallai.core.model.RelativeTime
 import com.besha.recallai.feature.library.presentation.DocumentUi
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.time.format.TextStyle
-import java.util.Locale
 import com.besha.recallai.core.designsystem.R as DesignSystemR
 
 /**
@@ -182,16 +179,6 @@ private fun documentMeta(pageCount: Int?, addedAt: RelativeTime): String {
     if (pageCount == null) return time
     val pages = pluralStringResource(R.plurals.page_count, pageCount, pageCount)
     return stringResource(R.string.meta_separator, pages, time)
-}
-
-@Composable
-internal fun relativeTimeText(time: RelativeTime): String = when (time) {
-    RelativeTime.JustNow -> stringResource(R.string.time_just_now)
-    is RelativeTime.MinutesAgo -> pluralStringResource(R.plurals.time_minutes_ago, time.minutes, time.minutes)
-    is RelativeTime.HoursAgo -> pluralStringResource(R.plurals.time_hours_ago, time.hours, time.hours)
-    RelativeTime.Yesterday -> stringResource(R.string.time_yesterday)
-    is RelativeTime.ThisWeek -> time.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
-    is RelativeTime.OnDate -> time.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 }
 
 @PreviewLightDark

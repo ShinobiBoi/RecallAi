@@ -61,7 +61,7 @@ import com.besha.recallai.core.designsystem.util.ObserveAsEvents
 import com.besha.recallai.core.designsystem.util.UiText
 import com.besha.recallai.core.model.DocumentStatus
 import com.besha.recallai.feature.library.R
-import com.besha.recallai.feature.library.domain.RelativeTime
+import com.besha.recallai.core.model.RelativeTime
 import com.besha.recallai.feature.library.domain.TimeOfDay
 import com.besha.recallai.feature.library.presentation.components.AddPdfSheet
 import com.besha.recallai.feature.library.presentation.components.DocumentRow

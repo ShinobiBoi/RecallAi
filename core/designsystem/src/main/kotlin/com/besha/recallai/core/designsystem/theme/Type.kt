@@ -73,3 +73,9 @@ val SerifBodyStyle = TextStyle(
     fontFamily = SerifFamily, fontWeight = FontWeight.Normal,
     fontSize = 16.sp, lineHeight = 26.sp,
 )
+
+/** Serif style for search snippets (design `.sn`, 15 / 23). */
+val SerifSnippetStyle = TextStyle(
+    fontFamily = SerifFamily, fontWeight = FontWeight.Normal,
+    fontSize = 15.sp, lineHeight = 23.sp,
+)

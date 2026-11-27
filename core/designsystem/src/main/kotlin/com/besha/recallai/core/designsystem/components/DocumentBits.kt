@@ -103,12 +103,13 @@ fun CitationChip(
     text: String,
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = RecallIcons.File,
+    height: Dp = 30.dp,
 ) {
     Row(
         modifier = modifier
-            .height(30.dp)
-            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(15.dp))
-            .padding(start = 9.dp, end = 12.dp),
+            .height(height)
+            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(height / 2))
+            .padding(start = if (leadingIcon != null) 9.dp else 10.dp, end = if (leadingIcon != null) 12.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

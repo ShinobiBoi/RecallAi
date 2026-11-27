@@ -5,10 +5,12 @@ import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
+import assertk.assertions.isEmpty
 import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isTrue
 import com.besha.recallai.core.designsystem.util.UiText
+import com.besha.recallai.core.domain.usecase.GetRelativeTimeUseCase
 import com.besha.recallai.core.domain.usecase.RetryProcessingUseCase
 import com.besha.recallai.core.domain.usecase.SyncProcessingUpdatesUseCase
 import com.besha.recallai.core.domain.util.DataError
@@ -18,18 +20,27 @@ import com.besha.recallai.core.model.DocumentError
 import com.besha.recallai.core.model.DocumentStatus
 import com.besha.recallai.core.testing.FakeDocumentRepository
 import com.besha.recallai.core.testing.MainDispatcherExtension
+import com.besha.recallai.feature.detail.domain.usecase.DeleteDocumentUseCase
+import com.besha.recallai.feature.detail.domain.usecase.GenerateSummaryUseCase
+import com.besha.recallai.feature.detail.domain.usecase.GetLocalDateUseCase
 import com.besha.recallai.feature.detail.domain.usecase.ObserveDocumentUseCase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import com.besha.recallai.core.designsystem.R as DesignSystemR
 
 /*
  * Break vectors: the document appearing late (session restore) or never, being deleted while open,
  * processing → ready live, other documents changing, a double Retry tap, a Retry that fails, and live
- * sync only while the state is observed.
+ * sync only while the state is observed. M4: the tab surviving process death, a double tap on Generate
+ * summary, delete confirm/dismiss, a double confirm sending one delete, a failed delete keeping the
+ * screen, and a successful delete leaving it.
  */
 class DetailViewModelTest {
 
@@ -38,12 +49,18 @@ class DetailViewModelTest {
     val mainDispatcher = MainDispatcherExtension()
 
     private val repository = FakeDocumentRepository()
+    private val clock = Clock.fixed(Instant.parse("2026-11-27T12:00:00Z"), ZoneOffset.UTC)
+    private var savedState = SavedStateHandle(mapOf(DetailRoute.ARG_DOCUMENT_ID to "1"))
 
     private fun createViewModel(id: String = "1") = DetailViewModel(
-        savedStateHandle = SavedStateHandle(mapOf(DetailRoute.ARG_DOCUMENT_ID to id)),
+        savedStateHandle = if (id == "1") savedState else SavedStateHandle(mapOf(DetailRoute.ARG_DOCUMENT_ID to id)),
         observeDocument = ObserveDocumentUseCase(repository),
         retryProcessing = RetryProcessingUseCase(repository),
         syncProcessingUpdates = SyncProcessingUpdatesUseCase(repository),
+        generateSummary = GenerateSummaryUseCase(repository),
+        deleteDocument = DeleteDocumentUseCase(repository),
+        getRelativeTime = GetRelativeTimeUseCase(clock),
+        getLocalDate = GetLocalDateUseCase(clock),
     )
 
     private fun document(
@@ -150,5 +167,94 @@ class DetailViewModelTest {
         }
         advanceTimeBy(5_001)
         assertThat(repository.isSyncing).isFalse()
+    }
+
+    @Test
+    fun `ready shows the added date from the clock's zone`() = runTest {
+        repository.emitDocuments(listOf(document(status = DocumentStatus.READY)))
+        val viewModel = createViewModel()
+
+        viewModel.state.test {
+            val ready = expectMostRecentItem().content as DetailContent.Ready
+            assertThat(ready.info.addedOn).isEqualTo(LocalDate.of(1970, 1, 1))
+        }
+    }
+
+    @Test
+    fun `the selected tab survives process death`() = runTest {
+        repository.emitDocuments(listOf(document(status = DocumentStatus.READY)))
+        val first = createViewModel()
+        first.onAction(DetailAction.OnTabSelect(DetailTab.DETAILS))
+
+        val restored = createViewModel() // same SavedStateHandle
+        restored.state.test {
+            assertThat(expectMostRecentItem().selectedTab).isEqualTo(DetailTab.DETAILS)
+        }
+    }
+
+    @Test
+    fun `a failed summary request shows a message`() = runTest {
+        repository.generateSummaryResult = Result.Error(DataError.Network.NO_INTERNET)
+        repository.emitDocuments(listOf(document(status = DocumentStatus.READY)))
+        val viewModel = createViewModel()
+
+        viewModel.events.test {
+            viewModel.onAction(DetailAction.OnGenerateSummaryClick)
+            assertThat(awaitItem()).isInstanceOf<DetailEvent.ShowMessage>()
+        }
+        assertThat(repository.summaryRequests).containsExactly("1")
+    }
+
+    @Test
+    fun `delete asks first, and dismiss deletes nothing`() = runTest {
+        repository.emitDocuments(listOf(document(status = DocumentStatus.READY)))
+        val viewModel = createViewModel()
+
+        viewModel.state.test {
+            viewModel.onAction(DetailAction.OnDeleteClick)
+            assertThat(expectMostRecentItem().isDeleteDialogVisible).isTrue()
+            viewModel.onAction(DetailAction.OnDeleteDismiss)
+            assertThat(awaitItem().isDeleteDialogVisible).isFalse()
+        }
+        assertThat(repository.deleted).isEmpty()
+    }
+
+    @Test
+    fun `a double confirm sends one delete and success leaves the screen`() = runTest {
+        repository.deleteGate = CompletableDeferred()
+        repository.emitDocuments(listOf(document(status = DocumentStatus.READY)))
+        val viewModel = createViewModel()
+
+        viewModel.events.test {
+            viewModel.state.test {
+                viewModel.onAction(DetailAction.OnDeleteClick)
+                viewModel.onAction(DetailAction.OnDeleteConfirm)
+                viewModel.onAction(DetailAction.OnDeleteConfirm)
+                val deleting = expectMostRecentItem()
+                assertThat(deleting.isDeleting).isTrue()
+                assertThat(deleting.isDeleteDialogVisible).isFalse()
+                repository.deleteGate!!.complete(Unit)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertThat(awaitItem()).isEqualTo(DetailEvent.DocumentGone)
+        }
+        assertThat(repository.deleted).containsExactly("1")
+    }
+
+    @Test
+    fun `a failed delete keeps the screen and shows a message`() = runTest {
+        repository.deleteResult = Result.Error(DataError.Network.NO_INTERNET)
+        repository.emitDocuments(listOf(document(status = DocumentStatus.READY)))
+        val viewModel = createViewModel()
+
+        viewModel.events.test {
+            viewModel.state.test {
+                viewModel.onAction(DetailAction.OnDeleteConfirm)
+                assertThat(expectMostRecentItem().isDeleting).isFalse()
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertThat(awaitItem()).isInstanceOf<DetailEvent.ShowMessage>()
+            expectNoEvents()
+        }
     }
 }

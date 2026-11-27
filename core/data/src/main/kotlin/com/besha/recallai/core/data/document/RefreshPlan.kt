@@ -45,6 +45,9 @@ internal fun mergeServerChange(local: DocumentEntity, server: DocumentEntity): D
         progress = server.progress,
         error = server.error,
         processedPages = server.processedPages,
+        summaryJson = server.summaryJson,
+        summaryError = server.summaryError,
+        chunkCount = server.chunkCount,
         isLocalOnly = false,
     )
 }

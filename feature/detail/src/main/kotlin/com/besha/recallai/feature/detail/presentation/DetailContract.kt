@@ -4,15 +4,28 @@ import com.besha.recallai.core.designsystem.components.StageState
 import com.besha.recallai.core.designsystem.util.UiText
 import com.besha.recallai.core.model.DocumentError
 import com.besha.recallai.core.model.DocumentStatus
+import com.besha.recallai.core.model.KeyPoint
+import com.besha.recallai.core.model.RelativeTime
+import com.besha.recallai.core.model.SummarySegment
+import java.time.LocalDate
 
 internal data class DetailState(
     val title: String = "",
     val content: DetailContent = DetailContent.Loading,
     /** A Retry is being sent. */
     val isRetrying: Boolean = false,
+    /** The Ready tabs (M4). Survives process death through SavedStateHandle. */
+    val selectedTab: DetailTab = DetailTab.SUMMARY,
+    /** "Generate summary" / "Try again" is being sent. */
+    val isRequestingSummary: Boolean = false,
+    val isDeleteDialogVisible: Boolean = false,
+    val isDeleting: Boolean = false,
 )
 
-/** What the body shows. M4 adds the Summary / Details tabs for [Ready]. */
+/** Summary / Details. Ask arrives in M6 (decision 1 of M4). */
+internal enum class DetailTab { SUMMARY, DETAILS }
+
+/** What the body shows. */
 internal sealed interface DetailContent {
     data object Loading : DetailContent
 
@@ -23,13 +36,48 @@ internal sealed interface DetailContent {
         val stages: List<StageUi>,
     ) : DetailContent
 
-    /** DetailFailed.html: reason, where it stopped, the error code and Retry. */
+    /** DetailFailed.html: reason, where it stopped, the error code, Retry and Remove. */
     data class Failed(
         val error: DocumentError,
         val stages: List<StageUi>,
     ) : DetailContent
 
-    data class Ready(val stages: List<StageUi>) : DetailContent
+    /**
+     * DetailSummary.html / DetailInfo.html. Also used while the summary is being written ([status] is
+     * `SUMMARIZING`): the document is already indexed, so the tabs show and the Summary tab waits.
+     */
+    data class Ready(
+        val status: DocumentStatus,
+        val info: DocumentInfoUi,
+        val summary: SummaryUi,
+    ) : DetailContent
+}
+
+/** The header card and the Details tab. */
+internal data class DocumentInfoUi(
+    val fileName: String,
+    val pageCount: Int?,
+    val sizeBytes: Long,
+    val addedAt: RelativeTime,
+    val addedOn: LocalDate,
+    val passagesIndexed: Int,
+)
+
+internal sealed interface SummaryUi {
+    /** The summary step is running. */
+    data object Writing : SummaryUi
+
+    /** Processed before M4: offer "Generate summary". */
+    data object Missing : SummaryUi
+
+    /** The summary step gave up: offer "Try again". */
+    data object Failed : SummaryUi
+
+    /** [segments] is the text split at `[n]` markers, which point at `keyPoints[n - 1]`. */
+    data class Ready(
+        val segments: List<SummarySegment>,
+        val keyPoints: List<KeyPoint>,
+    ) : SummaryUi
 }
 
 /** One row of the pipeline (rendered by `StageRow`). [progress] is 0f–1f, shown only while active. */
@@ -44,6 +92,13 @@ internal data class StageUi(
 
 internal sealed interface DetailAction {
     data object OnRetryClick : DetailAction
+    data class OnTabSelect(val tab: DetailTab) : DetailAction
+
+    /** "Generate summary" (none yet) and "Try again" (failed) on the Summary tab. */
+    data object OnGenerateSummaryClick : DetailAction
+    data object OnDeleteClick : DetailAction
+    data object OnDeleteConfirm : DetailAction
+    data object OnDeleteDismiss : DetailAction
 }
 
 internal sealed interface DetailEvent {

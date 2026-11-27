@@ -26,4 +26,10 @@ internal data class DocumentEntity(
     val isLocalOnly: Boolean,
     /** Pages the server has chunked + embedded (added in schema v2). */
     @ColumnInfo(defaultValue = "0") val processedPages: Int = 0,
+    /** `documents.summary` as JSON ([com.besha.recallai.core.data.document.SummaryDto]), schema v3. */
+    val summaryJson: String? = null,
+    /** `summary_failed` when the summary step gave up on a Ready document (v3). */
+    val summaryError: String? = null,
+    /** Stored chunks on the server (v3). */
+    @ColumnInfo(defaultValue = "0") val chunkCount: Int = 0,
 )

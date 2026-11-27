@@ -9,6 +9,7 @@ import com.besha.recallai.core.data.database.DocumentEntity
 import com.besha.recallai.core.data.document.DocumentRemoteDataSource
 import com.besha.recallai.core.data.document.DocumentWorkScheduler
 import com.besha.recallai.core.data.document.PdfFileStore
+import com.besha.recallai.core.data.document.SUMMARY_FAILED
 import com.besha.recallai.core.data.document.toDocumentStatus
 import com.besha.recallai.core.data.document.toEntity
 import com.besha.recallai.core.data.document.wireName
@@ -25,9 +26,12 @@ import dagger.assisted.AssistedInject
  * 1. **Extract** (`extracting`): per-page text with PdfBox from the local copy (downloaded from Storage when
  *    missing), cached in [ExtractedTextStore]. No text at all ⇒ failed `no_text`.
  * 2. **Embed** (`embedding`): sends the pages after the server's `processed_pages` to `ingest` in batches of
- *    [BATCH_PAGES]; the last batch makes the document `ready`.
+ *    [BATCH_PAGES]; the last batch makes the document `summarizing`.
+ * 3. **Summarize** (`summarizing`, M4): calls `summarize`, which writes the summary and makes it `ready`.
+ *    A run that starts on a `summarizing` document (resume, or "Generate summary") begins here.
  * Retryable errors retry with backoff (the text cache and `processed_pages` make that cheap); after
- * [MAX_ATTEMPTS] or a non-retryable error the document is `failed` with a code.
+ * [MAX_ATTEMPTS] or a non-retryable error the document is `failed` with a code, except in step 3: a
+ * summary that can't be written leaves the document `ready` with `summary_error` (decision 2 of M4).
  */
 @HiltWorker
 internal class ProcessDocumentWorker @AssistedInject constructor(
@@ -36,6 +40,7 @@ internal class ProcessDocumentWorker @AssistedInject constructor(
     private val dao: DocumentDao,
     private val remote: DocumentRemoteDataSource,
     private val ingest: IngestRemoteDataSource,
+    private val summarizer: SummarizeRemoteDataSource,
     private val files: PdfFileStore,
     private val textStore: ExtractedTextStore,
     private val extractor: PdfTextExtractor,
@@ -52,8 +57,9 @@ internal class ProcessDocumentWorker @AssistedInject constructor(
             DataLog.w(DataLog.PROCESS, "[$id] no local row (signed out or deleted), stopping")
             return Result.failure()
         }
-        when (document.status.toDocumentStatus()) {
-            DocumentStatus.EXTRACTING, DocumentStatus.EMBEDDING -> Unit
+        val status = document.status.toDocumentStatus()
+        when (status) {
+            DocumentStatus.EXTRACTING, DocumentStatus.EMBEDDING, DocumentStatus.SUMMARIZING -> Unit
             // Ready, failed (Retry enqueues a new run) or still uploading: nothing to do here.
             else -> {
                 DataLog.d(DataLog.PROCESS, "[$id] status is ${document.status}, nothing to do")
@@ -62,11 +68,16 @@ internal class ProcessDocumentWorker @AssistedInject constructor(
         }
 
         return try {
-            val cached = textStore.read(id)
-            if (cached != null) DataLog.d(DataLog.PROCESS, "[$id] using cached text (${cached.size} pages)")
-            val pages = cached ?: extract(document)
-            embed(document, pages)
-            textStore.delete(id)
+            if (status != DocumentStatus.SUMMARIZING) {
+                val cached = textStore.read(id)
+                if (cached != null) DataLog.d(DataLog.PROCESS, "[$id] using cached text (${cached.size} pages)")
+                val pages = cached ?: extract(document)
+                val next = embed(document, pages)
+                textStore.delete(id)
+                if (next == DocumentStatus.SUMMARIZING) summarize(id)
+            } else {
+                summarize(id)
+            }
             DataLog.d(DataLog.PROCESS, "[$id] ready")
             // Pick up the final server row (status, progress) without waiting for Realtime.
             val fresh = remote.fetchDocument(id)
@@ -113,15 +124,17 @@ internal class ProcessDocumentWorker @AssistedInject constructor(
         }
     }
 
-    private suspend fun embed(document: DocumentEntity, pages: List<String>) {
+    /** Returns the status the server moved the document to (`summarizing`, or `ready` from an older ingest). */
+    private suspend fun embed(document: DocumentEntity, pages: List<String>): DocumentStatus {
         val id = document.id
         val server = when (val fetched = remote.fetchDocument(id)) {
             is AppResult.Success -> fetched.data ?: throw Stop(Result.failure()) // deleted on the server
             is AppResult.Error -> retryOrFail(id, fetched.error, DocumentError.EMBED_FAILED)
         }
-        if (server.status.toDocumentStatus() == DocumentStatus.READY) {
-            DataLog.d(DataLog.PROCESS, "[$id] server already says ready")
-            return
+        val serverStatus = server.status.toDocumentStatus()
+        if (serverStatus == DocumentStatus.READY || serverStatus == DocumentStatus.SUMMARIZING) {
+            DataLog.d(DataLog.PROCESS, "[$id] server already says ${server.status}")
+            return serverStatus
         }
 
         val total = pages.size
@@ -129,6 +142,7 @@ internal class ProcessDocumentWorker @AssistedInject constructor(
         // Show the embedding stage right away instead of after the first batch returns.
         dao.updateProcessing(id, DocumentStatus.EMBEDDING.wireName, processed * 100 / total, processed)
 
+        var next = DocumentStatus.EMBEDDING
         val batches = planBatches(total, processed, BATCH_PAGES)
         DataLog.d(DataLog.PROCESS, "[$id] embedding: $total pages, resuming after page $processed, ${batches.size} batch(es)")
         for (range in batches) {
@@ -146,9 +160,10 @@ internal class ProcessDocumentWorker @AssistedInject constructor(
                         DataLog.PROCESS,
                         "[$id] ingest ok: ${response.data.status}, ${response.data.progress}%, ${response.data.processedPages} pages done",
                     )
+                    next = response.data.status.toDocumentStatus()
                     dao.updateProcessing(
                         id = id,
-                        status = response.data.status.toDocumentStatus().wireName,
+                        status = next.wireName,
                         progress = response.data.progress.coerceIn(0, 100),
                         processedPages = response.data.processedPages,
                     )
@@ -165,6 +180,37 @@ internal class ProcessDocumentWorker @AssistedInject constructor(
                 }
             }
         }
+        return next
+    }
+
+    /** Step 3. Never fails the document: giving up leaves it Ready with a summary error. */
+    private suspend fun summarize(id: String) {
+        DataLog.d(DataLog.PROCESS, "[$id] summarizing")
+        dao.updateSummaryState(id, DocumentStatus.SUMMARIZING.wireName, progress = 100, summaryError = null)
+        when (val response = summarizer.summarize(id)) {
+            is AppResult.Success -> DataLog.d(
+                DataLog.PROCESS,
+                "[$id] summary ok: ${response.data.summary?.keyPoints?.size ?: 0} key points",
+            )
+            is AppResult.Error -> when (response.error.also { DataLog.w(DataLog.PROCESS, "[$id] summarize failed: $it") }) {
+                DataError.Network.NOT_FOUND -> throw Stop(Result.failure()) // deleted meanwhile
+                DataError.Network.CONFLICT -> throw Stop(Result.success()) // moved on elsewhere: stale run
+                DataError.Network.BAD_REQUEST -> giveUpSummary(id)
+                else -> if (response.error in RETRYABLE && runAttemptCount + 1 < MAX_ATTEMPTS) {
+                    DataLog.w(DataLog.PROCESS, "[$id] summary will retry (attempt ${runAttemptCount + 1}/$MAX_ATTEMPTS)")
+                    throw Stop(Result.retry())
+                } else {
+                    giveUpSummary(id)
+                }
+            }
+        }
+    }
+
+    private suspend fun giveUpSummary(id: String): Nothing {
+        DataLog.e(DataLog.PROCESS, "[$id] -> ready without a summary ($SUMMARY_FAILED)")
+        dao.updateSummaryState(id, DocumentStatus.READY.wireName, progress = 100, summaryError = SUMMARY_FAILED)
+        remote.markSummaryFailed(id) // best effort, like fail()
+        throw Stop(Result.success())
     }
 
     private suspend fun retryOrFail(id: String, error: DataError.Network, code: DocumentError): Nothing =

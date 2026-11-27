@@ -18,6 +18,22 @@ internal data class DocumentDto(
     val error: String? = null,
     @SerialName("created_at") val createdAt: String = "",
     @SerialName("processed_pages") val processedPages: Int = 0,
+    val summary: SummaryDto? = null,
+    @SerialName("summary_error") val summaryError: String? = null,
+    @SerialName("chunk_count") val chunkCount: Int = 0,
+)
+
+/** `documents.summary` (jsonb), written by the `summarize` function. Also the Room column's JSON. */
+@Serializable
+internal data class SummaryDto(
+    val text: String,
+    @SerialName("key_points") val keyPoints: List<KeyPointDto> = emptyList(),
+)
+
+@Serializable
+internal data class KeyPointDto(
+    val text: String,
+    val page: Int,
 )
 
 /** Columns the app sets when it creates the row; the server fills the rest. */

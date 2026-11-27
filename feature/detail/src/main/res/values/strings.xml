@@ -21,7 +21,40 @@
     <string name="stage_stopped">Stopped</string>
     <string name="stage_stopped_after_page">Stopped after page %1$d</string>
 
-    <string name="ready_body">Recall has read and indexed this document.</string>
+    <string name="tab_summary">Summary</string>
+    <string name="tab_details">Details</string>
+    <plurals name="page_count">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <string name="meta_separator">%1$s · %2$s</string>
+
+    <string name="summary_label">AI summary</string>
+    <string name="key_points_label">Key points</string>
+    <string name="page_chip">p.%1$d</string>
+    <string name="cd_page">Page %1$d</string>
+    <string name="summary_writing">Writing the summary…</string>
+    <string name="summary_missing_title">No summary yet</string>
+    <string name="summary_missing_body">This document was indexed before summaries were added.</string>
+    <string name="action_generate_summary">Generate summary</string>
+    <string name="summary_failed_title">Summary couldn\'t be generated</string>
+    <string name="summary_failed_body">The document is still indexed for search and questions.</string>
+    <string name="action_try_again">Try again</string>
+
+    <string name="info_file">File</string>
+    <string name="info_pages">Pages</string>
+    <string name="info_size">Size</string>
+    <string name="info_added">Added</string>
+    <string name="info_passages">Passages indexed</string>
+    <string name="info_status">Status</string>
+    <string name="info_unknown">—</string>
+
+    <string name="action_delete_document">Delete document</string>
+    <string name="action_remove_document">Remove document</string>
+    <string name="delete_dialog_title">Delete “%1$s”?</string>
+    <string name="delete_dialog_body">The PDF, its summary and its search index are removed. This can\'t be undone.</string>
+    <string name="delete_confirm">Delete</string>
+    <string name="delete_cancel">Cancel</string>
 
     <string name="error_code">Error: %1$s</string>
 </resources>

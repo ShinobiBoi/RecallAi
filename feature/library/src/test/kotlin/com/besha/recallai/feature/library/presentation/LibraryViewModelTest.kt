@@ -24,9 +24,9 @@ import com.besha.recallai.core.testing.FakeAuthRepository
 import com.besha.recallai.core.testing.FakeDocumentRepository
 import com.besha.recallai.core.testing.MainDispatcherExtension
 import com.besha.recallai.feature.library.R
-import com.besha.recallai.feature.library.domain.RelativeTime
+import com.besha.recallai.core.model.RelativeTime
 import com.besha.recallai.feature.library.domain.TimeOfDay
-import com.besha.recallai.feature.library.domain.usecase.GetRelativeTimeUseCase
+import com.besha.recallai.core.domain.usecase.GetRelativeTimeUseCase
 import com.besha.recallai.feature.library.domain.usecase.GetTimeOfDayUseCase
 import com.besha.recallai.feature.library.domain.usecase.ObserveDocumentsUseCase
 import com.besha.recallai.feature.library.domain.usecase.RefreshDocumentsUseCase

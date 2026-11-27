@@ -13,6 +13,7 @@ import com.besha.recallai.core.model.AuthState
 import com.besha.recallai.core.model.User
 import com.besha.recallai.core.testing.FakeAuthRepository
 import com.besha.recallai.core.testing.FakeDocumentRepository
+import com.besha.recallai.core.testing.FakeSearchRepository
 import com.besha.recallai.core.testing.MainDispatcherExtension
 import com.besha.recallai.feature.profile.domain.usecase.SignOutUseCase
 import kotlinx.coroutines.test.runTest
@@ -35,14 +36,16 @@ class ProfileViewModelTest {
 
     private lateinit var repository: FakeAuthRepository
     private lateinit var documents: FakeDocumentRepository
+    private lateinit var search: FakeSearchRepository
     private lateinit var viewModel: ProfileViewModel
 
     @BeforeEach
     fun setUp() {
         repository = FakeAuthRepository()
         documents = FakeDocumentRepository()
+        search = FakeSearchRepository()
         repository.authState.value = AuthState.SignedIn(User(id = "u1", email = "amira@example.com", name = "amira"))
-        viewModel = ProfileViewModel(ObserveAuthStateUseCase(repository), SignOutUseCase(repository, documents))
+        viewModel = ProfileViewModel(ObserveAuthStateUseCase(repository), SignOutUseCase(repository, documents, search))
     }
 
     @Test
@@ -83,6 +86,7 @@ class ProfileViewModelTest {
             assertThat(expectMostRecentItem().showSignOutDialog).isFalse()
             assertThat(repository.signOutCalls).isEqualTo(1)
             assertThat(documents.clearLocalDataCalls).isEqualTo(1)
+            assertThat(search.clearLocalDataCalls).isEqualTo(1)
         }
     }
 
@@ -106,6 +110,7 @@ class ProfileViewModelTest {
             )
             // Still signed in, so the local library must survive.
             assertThat(documents.clearLocalDataCalls).isEqualTo(0)
+            assertThat(search.clearLocalDataCalls).isEqualTo(0)
         }
     }
 }

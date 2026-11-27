@@ -49,4 +49,16 @@
     <string name="error_unauthorized">Your session has expired. Please sign in again.</string>
     <string name="error_payload_too_large">That file is too large.</string>
     <string name="error_disk_full">Your device is out of storage space.</string>
+
+    <!-- Relative times (RelativeTimeText.kt) -->
+    <string name="time_just_now">Just now</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%1$d min ago</item>
+        <item quantity="other">%1$d min ago</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <string name="time_yesterday">Yesterday</string>
 </resources>

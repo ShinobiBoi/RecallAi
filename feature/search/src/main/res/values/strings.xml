@@ -1,0 +1,33 @@
+<resources>
+    <string name="search_title">Search</string>
+    <string name="search_hint">Search by meaning, not just words</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_clear_query">Clear search</string>
+    <string name="cd_remove_recent">Remove %1$s from recent searches</string>
+
+    <string name="recent_searches">Recent searches</string>
+    <string name="recent_clear">Clear</string>
+    <string name="recent_empty">Try a question or an idea from one of your documents. Results match by meaning, so other words work too.</string>
+
+    <plurals name="results_caption">
+        <item quantity="one">%1$d passage in %2$s · ranked by meaning</item>
+        <item quantity="other">%1$d passages in %2$s · ranked by meaning</item>
+    </plurals>
+    <plurals name="results_documents">
+        <item quantity="one">%1$d document</item>
+        <item quantity="other">%1$d documents</item>
+    </plurals>
+    <plurals name="results_matches">
+        <item quantity="one">%1$d match</item>
+        <item quantity="other">%1$d matches</item>
+    </plurals>
+    <string name="result_page">p.%1$d</string>
+    <string name="result_match">%1$d%% match</string>
+    <string name="cd_result">%1$s, page %2$d, %3$d%% match</string>
+    <string name="doc_thumb_label">PDF</string>
+
+    <string name="results_empty_title">No passages match</string>
+    <string name="results_empty_body">Try other words or a broader idea.</string>
+    <string name="results_error_title">Search didn\'t work</string>
+    <string name="results_retry">Try again</string>
+</resources>

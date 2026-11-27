@@ -28,7 +28,8 @@ import com.besha.recallai.core.designsystem.theme.PillShape
 import com.besha.recallai.core.designsystem.theme.RecallIcons
 import com.besha.recallai.core.designsystem.theme.RecallTheme
 
-enum class RecallButtonStyle { Filled, Tonal, Outlined }
+/** [Danger] is the design's `.btnd` (error-tonal, e.g. Delete). */
+enum class RecallButtonStyle { Filled, Tonal, Outlined, Danger }
 
 /** Pill button from the design (`.btn`, `.btnt`, `.btno`). Full width by default. */
 @Composable
@@ -71,6 +72,17 @@ fun RecallButton(
             shape = PillShape,
             border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        ) { content() }
+
+        RecallButtonStyle.Danger -> FilledTonalButton(
+            onClick = onClick,
+            modifier = buttonModifier,
+            enabled = clickable,
+            shape = PillShape,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.error,
+            ),
         ) { content() }
     }
 }

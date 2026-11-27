@@ -23,11 +23,14 @@ class FakeDocumentRepository : DocumentRepository {
         Result.Success(StagedPdf(id = "doc-1", fileName = "file.pdf", sizeBytes = 1_000, pageCount = 10))
     var startUploadResult: EmptyResult<DataError.Local> = Result.Success(Unit)
     var retryResult: EmptyResult<DataError> = Result.Success(Unit)
+    var generateSummaryResult: EmptyResult<DataError> = Result.Success(Unit)
+    var deleteResult: EmptyResult<DataError> = Result.Success(Unit)
 
     /** When set, refresh and stagePdf suspend until completed, so tests can observe loading states. */
     var refreshGate: CompletableDeferred<Unit>? = null
     var stageGate: CompletableDeferred<Unit>? = null
     var retryGate: CompletableDeferred<Unit>? = null
+    var deleteGate: CompletableDeferred<Unit>? = null
 
     var refreshCalls = 0
         private set
@@ -37,6 +40,8 @@ class FakeDocumentRepository : DocumentRepository {
     var clearLocalDataCalls = 0
         private set
     val retried = mutableListOf<String>()
+    val summaryRequests = mutableListOf<String>()
+    val deleted = mutableListOf<String>()
 
     /** True while a collector of [syncProcessingUpdates] is active. */
     var isSyncing = false
@@ -65,6 +70,22 @@ class FakeDocumentRepository : DocumentRepository {
         retried += id
         retryGate?.await()
         return retryResult
+    }
+
+    override suspend fun generateSummary(id: String): EmptyResult<DataError> {
+        summaryRequests += id
+        return generateSummaryResult
+    }
+
+    /** On success the document also disappears from [documents], like the real cache. */
+    override suspend fun deleteDocument(id: String): EmptyResult<DataError> {
+        deleted += id
+        deleteGate?.await()
+        val result = deleteResult
+        if (result is Result.Success) {
+            documents.replayCache.lastOrNull()?.let { list -> documents.emit(list.filterNot { it.id == id }) }
+        }
+        return result
     }
 
     override suspend fun refresh(): EmptyResult<DataError.Network> {

@@ -9,8 +9,6 @@
     <string name="tab_search">Search</string>
     <string name="tab_ask">Ask</string>
     <string name="tab_profile">Profile</string>
-    <string name="search_placeholder_title">Search by meaning</string>
-    <string name="search_placeholder_body">Find passages across your documents, even when the words don\'t match.</string>
     <string name="ask_placeholder_title">Ask your documents</string>
     <string name="ask_placeholder_body">Answers come only from what you\'ve saved, with page citations.</string>
 </resources>

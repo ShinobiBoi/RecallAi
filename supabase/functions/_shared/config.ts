@@ -16,3 +16,23 @@ export const CHARS_PER_TOKEN = 4;
 export const MAX_PAGES_PER_CALL = 50;
 /** Matches the app's PdfLimits.MAX_PAGES. */
 export const MAX_TOTAL_PAGES = 300;
+
+/** Summary step (M4). Stable Flash model with structured output; id checked against the Gemini docs 2026-11-27. */
+export const SUMMARY_MODEL = "gemini-3.8-flash";
+/**
+ * Tried when SUMMARY_MODEL answers 429 (quota) or 503 (overloaded). It has its own free-tier quota.
+ * Stable per the Gemini docs on 2026-11-27.
+ */
+export const SUMMARY_FALLBACK_MODEL = "gemini-3.6-flash";
+/** Max estimated input tokens sent to the summary prompt; longer documents are sampled evenly. */
+export const SUMMARY_INPUT_TOKENS = 120_000;
+export const KEY_POINTS_MIN = 3;
+export const KEY_POINTS_MAX = 6;
+/** Room for the JSON answer plus the model's thinking tokens (they count toward this cap). */
+export const SUMMARY_MAX_OUTPUT_TOKENS = 8192;
+
+/** Search (M5): passages returned at most, and the minimum cosine similarity (PLAN §8, tuned in the M5 demo). */
+export const SEARCH_MATCH_COUNT = 20;
+export const SEARCH_THRESHOLD = 0.55;
+/** Longest query accepted, in characters. */
+export const SEARCH_QUERY_MAX_CHARS = 500;

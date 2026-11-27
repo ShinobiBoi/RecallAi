@@ -108,6 +108,44 @@ internal class DocumentRemoteDataSource @Inject constructor(
         client.from(CHUNKS_TABLE).delete { filter { eq("document_id", documentId) } }
     }.asEmptyResult()
 
+    /** "Generate summary": a Ready document goes back to `summarizing`, with no leftover failure. */
+    suspend fun requestSummary(id: String): EmptyResult<DataError.Network> = safeSupabaseCall {
+        client.from(TABLE).update({
+            set("status", DocumentStatus.SUMMARIZING.wireName)
+            set("progress", 100)
+            set("summary_error", null as String?)
+        }) {
+            filter {
+                eq("id", id)
+                eq("status", DocumentStatus.READY.wireName)
+            }
+        }
+    }.asEmptyResult()
+
+    /** The summary step gave up: the document is Ready anyway (search and chat work) with a summary error. */
+    suspend fun markSummaryFailed(id: String): EmptyResult<DataError.Network> = safeSupabaseCall {
+        client.from(TABLE).update({
+            set("status", DocumentStatus.READY.wireName)
+            set("progress", 100)
+            set("summary_error", SUMMARY_FAILED)
+        }) {
+            filter {
+                eq("id", id)
+                eq("status", DocumentStatus.SUMMARIZING.wireName)
+            }
+        }
+    }.asEmptyResult()
+
+    /** Removes the PDF from Storage. Removing a file that is already gone succeeds. */
+    suspend fun deletePdf(storagePath: String): EmptyResult<DataError.Network> = safeSupabaseCall {
+        client.storage.from(BUCKET).delete(storagePath)
+    }.asEmptyResult()
+
+    /** Deletes the row; its chunks go with it (`on delete cascade`). */
+    suspend fun deleteDocument(id: String): EmptyResult<DataError.Network> = safeSupabaseCall {
+        client.from(TABLE).delete { filter { eq("id", id) } }
+    }.asEmptyResult()
+
     /** The stored PDF, for re-processing when the local copy is gone. */
     suspend fun downloadPdf(storagePath: String): Result<ByteArray, DataError.Network> = safeSupabaseCall {
         client.storage.from(BUCKET).downloadAuthenticated(storagePath)

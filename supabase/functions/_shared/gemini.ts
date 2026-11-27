@@ -84,3 +84,98 @@ export async function embedTexts(texts: string[], taskType: TaskType): Promise<n
   }
   return out;
 }
+
+/** HTTP status Gemini answered with, when the error came from a response. */
+export class GeminiHttpError extends GeminiError {
+  constructor(message: string, retryable: boolean, readonly status: number) {
+    super(message, retryable);
+  }
+}
+
+/** 429 (quota / rate limit) and 503 (model overloaded): another model may still answer. */
+const isBusy = (e: unknown) => e instanceof GeminiHttpError && (e.status === 429 || e.status === 503);
+
+/**
+ * `generateContent` with structured output (JSON matching [schema]), trying [models] in order. A model that
+ * is busy (429/503) is not retried here: retrying burns more of the same quota, so the next model is tried
+ * and, when all are busy, the error goes back to the caller, whose worker backs off before trying again.
+ * Network errors and other 5xx are retried a few times with backoff. Thought parts are skipped.
+ */
+export async function generateJson(
+  models: string[],
+  prompt: string,
+  schema: Record<string, unknown>,
+  maxOutputTokens: number,
+): Promise<unknown> {
+  let lastError: unknown = new GeminiError("no model given", false);
+  for (const model of models) {
+    try {
+      return await generateJsonWith(model, prompt, schema, maxOutputTokens);
+    } catch (e) {
+      lastError = e;
+      if (!isBusy(e)) throw e;
+      console.warn(`gemini ${model} busy (${(e as GeminiHttpError).status}), trying the next model`);
+    }
+  }
+  throw lastError;
+}
+
+async function generateJsonWith(
+  model: string,
+  prompt: string,
+  schema: Record<string, unknown>,
+  maxOutputTokens: number,
+): Promise<unknown> {
+  const body = JSON.stringify({
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseJsonSchema: schema,
+      maxOutputTokens,
+    },
+  });
+
+  for (let attempt = 1; ; attempt++) {
+    let response: Response;
+    try {
+      response = await fetch(`${BASE_URL}/${model}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey() },
+        body,
+      });
+    } catch (e) {
+      if (attempt >= MAX_ATTEMPTS) throw new GeminiError(`network: ${e}`, true);
+      await sleep(1000 * 2 ** (attempt - 1));
+      continue;
+    }
+
+    if (response.ok) {
+      const json = await response.json();
+      const candidate = json.candidates?.[0];
+      if (!candidate) {
+        const reason = json.promptFeedback?.blockReason ?? "no candidates";
+        throw new GeminiError(`blocked: ${reason}`, false);
+      }
+      const parts: { text?: string; thought?: boolean }[] = candidate.content?.parts ?? [];
+      const text = parts.filter((p) => !p.thought && typeof p.text === "string").map((p) => p.text).join("");
+      if (candidate.finishReason && candidate.finishReason !== "STOP") {
+        // MAX_TOKENS may succeed on a second try (thinking length varies); safety blocks won't.
+        throw new GeminiError(`finish ${candidate.finishReason}`, candidate.finishReason === "MAX_TOKENS");
+      }
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new GeminiError("answer is not valid JSON", true);
+      }
+    }
+
+    const status = response.status;
+    // Long enough to see which quota ran out (per minute or per day).
+    const detail = (await response.text()).replace(/\s+/g, " ").slice(0, 1200);
+    const retryable = status === 429 || status >= 500;
+    if (status === 429 || status === 503 || !retryable || attempt >= MAX_ATTEMPTS) {
+      throw new GeminiHttpError(`gemini ${model} ${status}: ${detail}`, retryable, status);
+    }
+    await sleep(1000 * 2 ** (attempt - 1));
+  }
+}

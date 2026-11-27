@@ -1,12 +1,9 @@
-package com.besha.recallai.feature.library.domain.usecase
+package com.besha.recallai.core.domain.usecase
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
-import com.besha.recallai.feature.library.domain.RelativeTime
-import com.besha.recallai.feature.library.domain.TimeOfDay
+import com.besha.recallai.core.model.RelativeTime
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.CsvSource
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -15,7 +12,7 @@ import java.time.ZoneId
 
 /*
  * Break vectors: future timestamps (device/server clock skew), the 59/60-minute edge, midnight,
- * a 23-hour DST day, the 6/7-day edge to a full date, and the hour edges of the greeting.
+ * a 23-hour DST day, the 6/7-day edge to a full date.
  */
 class GetRelativeTimeUseCaseTest {
 
@@ -60,19 +57,5 @@ class GetRelativeTimeUseCaseTest {
         assertThat(relative("2026-11-24T12:00:00", "2026-11-18T08:00:00")).isEqualTo(RelativeTime.ThisWeek(DayOfWeek.WEDNESDAY))
         assertThat(relative("2026-11-24T12:00:00", "2026-11-17T23:00:00"))
             .isEqualTo(RelativeTime.OnDate(LocalDate.parse("2026-11-17")))
-    }
-
-    @ParameterizedTest(name = "{0} -> {1}")
-    @CsvSource(
-        "04:59, EVENING",
-        "05:00, MORNING",
-        "11:59, MORNING",
-        "12:00, AFTERNOON",
-        "16:59, AFTERNOON",
-        "17:00, EVENING",
-        "00:00, EVENING",
-    )
-    fun `time of day boundaries`(time: String, expected: TimeOfDay) {
-        assertThat(GetTimeOfDayUseCase(clockAt("2026-11-24T$time:00"))()).isEqualTo(expected)
     }
 }

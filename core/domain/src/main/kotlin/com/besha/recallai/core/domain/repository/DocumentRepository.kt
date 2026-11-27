@@ -29,6 +29,18 @@ interface DocumentRepository {
      */
     suspend fun retryProcessing(id: String): EmptyResult<DataError>
 
+    /**
+     * Asks for a (new) summary of a Ready document: it goes back to `summarizing` and the background
+     * worker runs the summary step. Used for documents processed before M4 and after a failed summary.
+     */
+    suspend fun generateSummary(id: String): EmptyResult<DataError>
+
+    /**
+     * Deletes the document everywhere: its queued work, the Storage file, the server row (chunks go with
+     * it), then the cached row and local files. Nothing is removed locally when the server part fails.
+     */
+    suspend fun deleteDocument(id: String): EmptyResult<DataError>
+
     /** Pulls the user's documents from the server into the cache. */
     suspend fun refresh(): EmptyResult<DataError.Network>
 

@@ -134,6 +134,37 @@ internal class DocumentRepositoryImpl @Inject constructor(
         return Result.Success(Unit)
     }
 
+    override suspend fun generateSummary(id: String): EmptyResult<DataError> {
+        val local = dao.getById(id) ?: return Result.Error(DataError.Local.NOT_FOUND)
+        if (local.status.toDocumentStatus() != DocumentStatus.READY) return Result.Success(Unit) // already busy
+        remote.requestSummary(id).let { if (it is Result.Error) return it }
+        dao.updateSummaryState(id, DocumentStatus.SUMMARIZING.wireName, progress = 100, summaryError = null)
+        DataLog.d(DataLog.PROCESS, "[$id] summary requested")
+        workScheduler.enqueueProcess(id)
+        return Result.Success(Unit)
+    }
+
+    override suspend fun deleteDocument(id: String): EmptyResult<DataError> {
+        val local = dao.getById(id) ?: return Result.Success(Unit) // already gone
+        if (local.isLocalOnly) {
+            // The server may not have it yet: stop the upload first, then remove whatever reached the server.
+            workScheduler.cancel(id)
+            remote.deletePdf(local.storagePath)
+            remote.deleteDocument(id)
+        } else {
+            // Server first, so a failure (offline) leaves the document and its work untouched. Storage before
+            // the row, so a failure never leaves an orphaned file behind a deleted row.
+            remote.deletePdf(local.storagePath).let { if (it is Result.Error) return it }
+            remote.deleteDocument(id).let { if (it is Result.Error) return it }
+            workScheduler.cancel(id)
+        }
+        dao.deleteById(id)
+        files.delete(id)
+        textStore.delete(id)
+        DataLog.d(DataLog.PROCESS, "[$id] deleted")
+        return Result.Success(Unit)
+    }
+
     override suspend fun refresh(): EmptyResult<DataError.Network> {
         val userId = remote.currentUserId() ?: return Result.Error(DataError.Network.UNAUTHORIZED)
         return when (val result = remote.fetchDocuments()) {

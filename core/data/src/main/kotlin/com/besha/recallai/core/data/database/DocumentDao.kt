@@ -41,6 +41,13 @@ internal interface DocumentDao {
     )
     suspend fun updateProcessing(id: String, status: String, progress: Int, processedPages: Int)
 
+    /** The summary step's own state change (requested again, or gave up), keeping the rest of the row. */
+    @Query("UPDATE documents SET status = :status, progress = :progress, summaryError = :summaryError WHERE id = :id")
+    suspend fun updateSummaryState(id: String, status: String, progress: Int, summaryError: String?)
+
+    @Query("DELETE FROM documents WHERE id = :id")
+    suspend fun deleteById(id: String)
+
     /** Applies one server change (Realtime) with the same rule as [replaceFromServer]. */
     @Transaction
     suspend fun applyServerChange(server: DocumentEntity) {

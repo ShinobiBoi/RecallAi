@@ -1,6 +1,6 @@
-package com.besha.recallai.feature.library.domain.usecase
+package com.besha.recallai.core.domain.usecase
 
-import com.besha.recallai.feature.library.domain.RelativeTime
+import com.besha.recallai.core.model.RelativeTime
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant

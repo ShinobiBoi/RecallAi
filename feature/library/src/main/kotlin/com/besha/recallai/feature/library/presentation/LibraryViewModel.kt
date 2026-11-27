@@ -13,7 +13,7 @@ import com.besha.recallai.core.model.AuthState
 import com.besha.recallai.core.model.Document
 import com.besha.recallai.core.model.DocumentStatus
 import com.besha.recallai.core.model.User
-import com.besha.recallai.feature.library.domain.usecase.GetRelativeTimeUseCase
+import com.besha.recallai.core.domain.usecase.GetRelativeTimeUseCase
 import com.besha.recallai.feature.library.domain.usecase.GetTimeOfDayUseCase
 import com.besha.recallai.feature.library.domain.usecase.ObserveDocumentsUseCase
 import com.besha.recallai.feature.library.domain.usecase.RefreshDocumentsUseCase

@@ -5,40 +5,52 @@ import com.besha.recallai.core.designsystem.util.UiText
 import com.besha.recallai.core.model.Document
 import com.besha.recallai.core.model.DocumentError
 import com.besha.recallai.core.model.DocumentStatus
+import com.besha.recallai.core.model.RelativeTime
+import com.besha.recallai.core.model.summarySegments
 import com.besha.recallai.feature.detail.R
+import java.time.LocalDate
 import com.besha.recallai.core.designsystem.R as DesignSystemR
 
 /**
- * The Detail body for a document. M3 shows two stages (extracting, embedding); M4 adds summarizing.
- * The ring shows the current stage's progress, as in DetailProcessing.html.
+ * The Detail body for a document: three stages while processing (DetailProcessing.html), the tabs once
+ * the document is indexed. The ring shows the current stage's progress.
  */
-internal fun Document.toDetailContent(): DetailContent = when (status) {
-    DocumentStatus.UPLOADING -> DetailContent.Processing(
+internal fun Document.toDetailContent(addedAt: RelativeTime, addedOn: LocalDate): DetailContent = when (status) {
+    DocumentStatus.UPLOADING -> processing(StageState.Waiting, StageState.Waiting)
+    DocumentStatus.EXTRACTING -> processing(StageState.Active, StageState.Waiting)
+    DocumentStatus.EMBEDDING -> processing(StageState.Done, StageState.Active)
+    // Indexed already: show the tabs while the summary is written.
+    DocumentStatus.SUMMARIZING, DocumentStatus.READY -> DetailContent.Ready(
         status = status,
-        percent = progress,
-        stages = listOf(extractStage(StageState.Waiting), embedStage(StageState.Waiting)),
-    )
-    DocumentStatus.EXTRACTING -> DetailContent.Processing(
-        status = status,
-        percent = progress,
-        stages = listOf(extractStage(StageState.Active), embedStage(StageState.Waiting)),
-    )
-    DocumentStatus.EMBEDDING -> DetailContent.Processing(
-        status = status,
-        percent = progress,
-        stages = listOf(extractStage(StageState.Done), embedStage(StageState.Active)),
-    )
-    DocumentStatus.SUMMARIZING -> DetailContent.Processing(
-        status = status,
-        percent = progress,
-        stages = listOf(extractStage(StageState.Done), embedStage(StageState.Done)),
-    )
-    DocumentStatus.READY -> DetailContent.Ready(
-        stages = listOf(extractStage(StageState.Done), embedStage(StageState.Done)),
+        info = DocumentInfoUi(
+            fileName = fileName,
+            pageCount = pageCount,
+            sizeBytes = sizeBytes,
+            addedAt = addedAt,
+            addedOn = addedOn,
+            passagesIndexed = chunkCount,
+        ),
+        summary = toSummaryUi(),
     )
     DocumentStatus.FAILED -> {
         val reason = error ?: DocumentError.UNKNOWN
         DetailContent.Failed(error = reason, stages = failedStages(reason))
+    }
+}
+
+private fun Document.processing(extract: StageState, embed: StageState) = DetailContent.Processing(
+    status = status,
+    percent = progress,
+    stages = listOf(extractStage(extract), embedStage(embed), summarizeStage(StageState.Waiting)),
+)
+
+private fun Document.toSummaryUi(): SummaryUi {
+    val summary = summary
+    return when {
+        status == DocumentStatus.SUMMARIZING -> SummaryUi.Writing
+        summary != null -> SummaryUi.Ready(segments = summary.summarySegments(), keyPoints = summary.keyPoints)
+        summaryFailed -> SummaryUi.Failed
+        else -> SummaryUi.Missing
     }
 }
 
@@ -55,8 +67,15 @@ private fun Document.failedStages(reason: DocumentError): List<StageUi> {
             listOf(extractStage(StageState.Skipped), embedStage(StageState.Skipped))
         failedWhileEmbedding -> listOf(extractStage(StageState.Done), embedStage(StageState.Failed))
         else -> listOf(extractStage(StageState.Failed), embedStage(StageState.Skipped))
-    }
+    } + summarizeStage(StageState.Skipped)
 }
+
+private fun summarizeStage(state: StageState) = StageUi(
+    number = 3,
+    title = UiText.StringResource(DesignSystemR.string.stage_summarizing),
+    state = state,
+    trailing = state.trailing(),
+)
 
 private fun Document.extractStage(state: StageState): StageUi {
     val pages = pageCount?.takeIf { it > 0 }
