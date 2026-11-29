@@ -1,5 +1,6 @@
 package com.besha.recallai.feature.ask.presentation.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -30,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -42,7 +45,10 @@ import com.besha.recallai.core.model.ChatScope
 import com.besha.recallai.feature.ask.R
 import com.besha.recallai.feature.ask.presentation.ScopeOptionUi
 
-/** AskScope: "Everything" or one Ready document (Collection is out of scope). Apply switches the thread. */
+/**
+ * AskScope: "Everything", one collection (M7) or one Ready document. Apply switches the thread. Collections
+ * with no Ready document are shown but can't be picked.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ScopeSheet(
@@ -52,7 +58,9 @@ internal fun ScopeSheet(
     onApply: (ChatScope) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var selectedKey by rememberSaveable { mutableStateOf(current.documentIdOrNull ?: EVERYTHING) }
+    var selectedKey by rememberSaveable { mutableStateOf(current.key) }
+    val collections = options.filter { it.scope is ChatScope.Collection }
+    val documents = options.filter { it.scope is ChatScope.Document }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -75,25 +83,56 @@ internal fun ScopeSheet(
                 modifier = Modifier.heightIn(max = 420.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(options, key = { it.scope.documentIdOrNull ?: EVERYTHING }) { option ->
-                    val key = option.scope.documentIdOrNull ?: EVERYTHING
-                    ScopeOptionRow(
-                        option = option,
-                        readyDocumentCount = readyDocumentCount,
-                        selected = key == selectedKey,
-                        onSelect = { selectedKey = key },
-                    )
+                items(options.filter { it.scope == ChatScope.Everything }, key = { it.scope.key }) { option ->
+                    ScopeOptionRow(option, readyDocumentCount, option.scope.key == selectedKey) {
+                        selectedKey = option.scope.key
+                    }
+                }
+                section(R.string.scope_section_collections, collections, readyDocumentCount, selectedKey) {
+                    selectedKey = it
+                }
+                section(R.string.scope_section_documents, documents, readyDocumentCount, selectedKey) {
+                    selectedKey = it
                 }
             }
             RecallButton(
                 text = stringResource(R.string.scope_apply),
                 onClick = {
-                    onApply(if (selectedKey == EVERYTHING) ChatScope.Everything else ChatScope.Document(selectedKey))
+                    onApply(options.firstOrNull { it.scope.key == selectedKey }?.scope ?: ChatScope.Everything)
                 },
             )
         }
     }
 }
+
+private fun LazyListScope.section(
+    @StringRes label: Int,
+    options: List<ScopeOptionUi>,
+    readyDocumentCount: Int,
+    selectedKey: String,
+    onSelect: (String) -> Unit,
+) {
+    if (options.isEmpty()) return
+    item(key = "label-$label") {
+        Text(
+            text = stringResource(label).uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.outline,
+            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+        )
+    }
+    items(options, key = { it.scope.key }) { option ->
+        ScopeOptionRow(option, readyDocumentCount, option.scope.key == selectedKey) { onSelect(option.scope.key) }
+    }
+}
+
+/** Stable key of a scope in this sheet (selection state and list keys). */
+private val ChatScope.key: String
+    get() = when (this) {
+        ChatScope.Everything -> EVERYTHING
+        is ChatScope.Document -> "document:$documentId"
+        is ChatScope.Collection -> "collection:$collectionId"
+    }
 
 @Composable
 private fun ScopeOptionRow(
@@ -108,10 +147,11 @@ private fun ScopeOptionRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
+            .alpha(if (option.isEnabled) 1f else 0.5f)
             .clip(shape)
             .background(if (selected) colors.primaryContainer.copy(alpha = 0.5f) else colors.surfaceContainerHigh)
             .border(1.dp, if (selected) colors.primary else colors.surfaceContainerHigh, shape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+            .selectable(selected = selected, enabled = option.isEnabled, role = Role.RadioButton, onClick = onSelect)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -123,7 +163,11 @@ private fun ScopeOptionRow(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = if (option.title == null) RecallIcons.Library else RecallIcons.File,
+                imageVector = when (option.scope) {
+                    ChatScope.Everything -> RecallIcons.Library
+                    is ChatScope.Collection -> RecallIcons.Folder
+                    is ChatScope.Document -> RecallIcons.File
+                },
                 contentDescription = null,
                 tint = colors.primary,
                 modifier = Modifier.size(20.dp),
@@ -139,6 +183,9 @@ private fun ScopeOptionRow(
             )
             val caption = when {
                 option.title == null -> pluralStringResource(R.plurals.scope_everything_caption, readyDocumentCount, readyDocumentCount)
+                option.readyCount == 0 -> stringResource(R.string.scope_collection_empty)
+                option.readyCount != null ->
+                    pluralStringResource(R.plurals.scope_collection_caption, option.readyCount, option.readyCount)
                 option.pageCount != null -> pluralStringResource(R.plurals.scope_pages, option.pageCount, option.pageCount)
                 else -> null
             }

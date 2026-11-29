@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,7 +79,7 @@ private fun headerMeta(info: DocumentInfoUi): String {
     return stringResource(R.string.meta_separator, pluralStringResource(R.plurals.page_count, pages, pages), sizeAndTime)
 }
 
-/** DetailInfo.html without Collection, Tags and "Open original" (viewer is M6). */
+/** DetailInfo.html without Tags and "Open original". [collectionsValue] is the Collection row's value (M7). */
 @Composable
 internal fun DetailsSection(
     info: DocumentInfoUi,
@@ -85,9 +87,46 @@ internal fun DetailsSection(
     isDeleting: Boolean,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    collectionsValue: String? = null,
+    onCollectionsClick: () -> Unit = {},
 ) {
     val unknown = stringResource(R.string.info_unknown)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        if (collectionsValue != null) {
+            Card(
+                onClick = onCollectionsClick,
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(RecallIcons.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Text(
+                        text = stringResource(R.string.info_collection),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = collectionsValue,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(RecallIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,

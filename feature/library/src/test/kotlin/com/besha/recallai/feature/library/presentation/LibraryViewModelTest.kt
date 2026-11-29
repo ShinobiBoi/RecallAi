@@ -9,7 +9,10 @@ import assertk.assertions.isFalse
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.besha.recallai.core.designsystem.util.UiText
+import com.besha.recallai.core.domain.usecase.GetRelativeTimeUseCase
 import com.besha.recallai.core.domain.usecase.ObserveAuthStateUseCase
+import com.besha.recallai.core.domain.usecase.ObserveCollectionsUseCase
+import com.besha.recallai.core.domain.usecase.RefreshCollectionsUseCase
 import com.besha.recallai.core.domain.usecase.RetryProcessingUseCase
 import com.besha.recallai.core.domain.usecase.SyncProcessingUpdatesUseCase
 import com.besha.recallai.core.domain.util.DataError
@@ -19,14 +22,14 @@ import com.besha.recallai.core.model.AuthState
 import com.besha.recallai.core.model.Document
 import com.besha.recallai.core.model.DocumentError
 import com.besha.recallai.core.model.DocumentStatus
+import com.besha.recallai.core.model.RelativeTime
 import com.besha.recallai.core.model.User
 import com.besha.recallai.core.testing.FakeAuthRepository
+import com.besha.recallai.core.testing.FakeCollectionRepository
 import com.besha.recallai.core.testing.FakeDocumentRepository
 import com.besha.recallai.core.testing.MainDispatcherExtension
 import com.besha.recallai.feature.library.R
-import com.besha.recallai.core.model.RelativeTime
 import com.besha.recallai.feature.library.domain.TimeOfDay
-import com.besha.recallai.core.domain.usecase.GetRelativeTimeUseCase
 import com.besha.recallai.feature.library.domain.usecase.GetTimeOfDayUseCase
 import com.besha.recallai.feature.library.domain.usecase.ObserveDocumentsUseCase
 import com.besha.recallai.feature.library.domain.usecase.RefreshDocumentsUseCase
@@ -63,6 +66,7 @@ class LibraryViewModelTest {
         authState.value = AuthState.SignedIn(User(id = "u1", email = "amira@example.com", name = "Amira Haddad"))
     }
     private val documents = FakeDocumentRepository()
+    private val collections = FakeCollectionRepository()
 
     private fun createViewModel() = LibraryViewModel(
         observeAuthState = ObserveAuthStateUseCase(auth),
@@ -73,6 +77,8 @@ class LibraryViewModelTest {
         syncProcessingUpdates = SyncProcessingUpdatesUseCase(documents),
         getRelativeTime = GetRelativeTimeUseCase(clock),
         getTimeOfDay = GetTimeOfDayUseCase(clock),
+        observeCollections = ObserveCollectionsUseCase(collections),
+        refreshCollections = RefreshCollectionsUseCase(collections),
     )
 
     private fun document(

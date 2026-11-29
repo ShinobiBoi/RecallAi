@@ -1,6 +1,6 @@
 // POST /search: passages from the caller's documents that match a query by meaning (PLAN §6, M5).
 //
-// Body: { query }
+// Body: { query, collection_id? }   (collection_id limits the search to that collection's documents, M7)
 // Embeds the query (RETRIEVAL_QUERY) and calls match_chunks with the caller's JWT, so RLS applies.
 //
 // Responses: 200 { results: [{ chunk_id, document_id, title, page, content, similarity }] } (best first)
@@ -8,6 +8,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { SEARCH_MATCH_COUNT, SEARCH_QUERY_MAX_CHARS, SEARCH_THRESHOLD } from "../_shared/config.ts";
 import { embedTexts } from "../_shared/gemini.ts";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function json(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), {
@@ -23,10 +25,16 @@ Deno.serve(async (req) => {
   if (!authHeader) return json(401, { error: "unauthorized" });
 
   let query: unknown;
+  let collectionId: unknown = null;
   try {
-    query = (await req.json())?.query;
+    const body = await req.json();
+    query = body?.query;
+    collectionId = body?.collection_id ?? null;
   } catch {
     query = null;
+  }
+  if (collectionId !== null && (typeof collectionId !== "string" || !UUID.test(collectionId))) {
+    return json(400, { error: "bad_request", detail: "collection_id" });
   }
   if (typeof query !== "string") return json(400, { error: "bad_request", detail: "query" });
   const text = query.trim();
@@ -60,6 +68,7 @@ Deno.serve(async (req) => {
     query_embedding: JSON.stringify(embedding),
     match_count: SEARCH_MATCH_COUNT,
     match_threshold: SEARCH_THRESHOLD,
+    filter_collection_id: collectionId,
   });
   if (error) {
     console.error("match_chunks failed", error.message);
@@ -69,6 +78,6 @@ Deno.serve(async (req) => {
   const results = data ?? [];
   // Similarities only (no query text) so the threshold can be tuned from the logs.
   const scores = results.map((r: { similarity: number }) => r.similarity.toFixed(3)).join(" ");
-  console.log("search", results.length, "results", scores);
+  console.log("search", collectionId ? "collection" : "all", results.length, "results", scores);
   return json(200, { results });
 });

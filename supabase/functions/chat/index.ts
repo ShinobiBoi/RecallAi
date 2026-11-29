@@ -1,11 +1,13 @@
 // POST /chat: Recall's chat reply from the caller's documents, streamed as SSE (PLAN §6 "CHAT", M6).
 //
-// Body: { question, document_id? }   (no document_id = the "Everything" thread)
+// Body: { question, document_id?, collection_id? }   (at most one; neither = the "Everything" thread)
+// A collection (M7) limits retrieval to its documents and has its own thread.
 // Runs with the caller's JWT, so RLS applies: no service-role key is used.
 // Since 2026-11-28 it behaves like a chat assistant: questions, tasks on the passages (quiz, summary,
 // explanation), small talk and clarifying questions. Facts still come only from the passages, cited [n].
 //
-// Before streaming: 400 bad_request · 401 unauthorized · 404 not_found (document) · 409 not_ready
+// Before streaming: 400 bad_request · 401 unauthorized · 404 not_found (document or collection)
+//                   409 not_ready (document) · 409 empty_collection (no ready document in it)
 // Then 200 text/event-stream:
 //   event: start     {session_id, user_message_id, sources}
 //   event: token     {text}                                  (repeated)
@@ -62,11 +64,18 @@ Deno.serve(async (req) => {
   }
   const question = typeof body?.question === "string" ? body.question.trim() : "";
   const documentId = body?.document_id ?? null;
+  const collectionId = body?.collection_id ?? null;
   if (question.length === 0 || question.length > CHAT_QUESTION_MAX_CHARS) {
     return json(400, { error: "bad_request", detail: "question" });
   }
   if (documentId !== null && (typeof documentId !== "string" || !UUID.test(documentId))) {
     return json(400, { error: "bad_request", detail: "document_id" });
+  }
+  if (collectionId !== null && (typeof collectionId !== "string" || !UUID.test(collectionId))) {
+    return json(400, { error: "bad_request", detail: "collection_id" });
+  }
+  if (documentId !== null && collectionId !== null) {
+    return json(400, { error: "bad_request", detail: "document_id and collection_id" });
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -95,11 +104,38 @@ Deno.serve(async (req) => {
     scopeTitle = doc.title as string;
   }
 
-  const sessionId = await findOrCreateSession(supabase, documentId as string | null);
+  let collectionName: string | null = null;
+  let collectionTitles: string[] = [];
+  if (collectionId) {
+    // RLS hides other users' collections, so someone else's id looks missing.
+    const { data: collection, error } = await supabase
+      .from("collections")
+      .select("name, collection_documents(documents(title, status))")
+      .eq("id", collectionId)
+      .maybeSingle();
+    if (error) return json(503, { error: "db_failed" });
+    if (!collection) return json(404, { error: "not_found" });
+    collectionName = collection.name as string;
+    const members = (collection.collection_documents ?? []) as unknown as {
+      documents: { title: string; status: string } | null;
+    }[];
+    collectionTitles = members
+      .map((m) => m.documents)
+      .filter((d): d is { title: string; status: string } => d !== null && d.status === "ready")
+      .map((d) => d.title)
+      .slice(0, CHAT_LIBRARY_TITLES);
+    if (collectionTitles.length === 0) return json(409, { error: "empty_collection" });
+  }
+
+  const sessionId = await findOrCreateSession(
+    supabase,
+    documentId as string | null,
+    collectionId as string | null,
+  );
   if (!sessionId) return json(503, { error: "db_failed" });
 
   const history = await loadHistory(supabase, sessionId);
-  const libraryTitles = await loadLibraryTitles(supabase);
+  const libraryTitles = collectionId ? collectionTitles : await loadLibraryTitles(supabase);
 
   const { data: userMessage, error: insertError } = await supabase
     .from("chat_messages")
@@ -135,11 +171,18 @@ Deno.serve(async (req) => {
       try {
         // The previous question helps follow-ups ("a quiz about that") find the right passages.
         const previousQuestion = [...history].reverse().find((t) => t.role === "user")?.content ?? null;
-        const sources = await retrieve(supabase, question, previousQuestion, documentId as string | null, scopeTitle);
+        const sources = await retrieve(
+          supabase,
+          question,
+          previousQuestion,
+          documentId as string | null,
+          collectionId as string | null,
+          scopeTitle,
+        );
         send("start", { session_id: sessionId, user_message_id: userMessage.id, sources: sources.length });
 
         // The model is always asked: small talk and clarifying questions need no passages.
-        const prompt = buildAnswerPrompt(question, sources, history, libraryTitles, scopeTitle);
+        const prompt = buildAnswerPrompt(question, sources, history, libraryTitles, scopeTitle, collectionName);
         let sent = 0; // characters of [text] already sent as tokens
         for await (const piece of streamText([SUMMARY_MODEL, SUMMARY_FALLBACK_MODEL], prompt, ANSWER_MAX_OUTPUT_TOKENS)) {
           text += piece;
@@ -188,16 +231,25 @@ Deno.serve(async (req) => {
 });
 
 /** The thread for this scope; created on first use. A parallel first ask may race: then re-read. */
-async function findOrCreateSession(supabase: SupabaseClient, documentId: string | null): Promise<string | null> {
+async function findOrCreateSession(
+  supabase: SupabaseClient,
+  documentId: string | null,
+  collectionId: string | null,
+): Promise<string | null> {
   const find = async () => {
     let query = supabase.from("chat_sessions").select("id");
     query = documentId ? query.eq("document_id", documentId) : query.is("document_id", null);
+    query = collectionId ? query.eq("collection_id", collectionId) : query.is("collection_id", null);
     const { data } = await query.maybeSingle();
     return (data?.id as string | undefined) ?? null;
   };
   const existing = await find();
   if (existing) return existing;
-  const { data, error } = await supabase.from("chat_sessions").insert({ document_id: documentId }).select("id").single();
+  const { data, error } = await supabase
+    .from("chat_sessions")
+    .insert({ document_id: documentId, collection_id: collectionId })
+    .select("id")
+    .single();
   if (!error && data) return data.id as string;
   return await find();
 }
@@ -234,6 +286,7 @@ async function retrieve(
   question: string,
   previousQuestion: string | null,
   documentId: string | null,
+  collectionId: string | null,
   scopeTitle: string | null,
 ): Promise<Source[]> {
   const queries = previousQuestion ? [question, previousQuestion] : [question];
@@ -246,6 +299,7 @@ async function retrieve(
       match_count: CHAT_MATCH_COUNT,
       match_threshold: CHAT_MIN_SIMILARITY,
       filter_document_id: documentId,
+      filter_collection_id: collectionId,
     });
     if (error) throw new Error(`match_chunks: ${error.message}`);
     for (const row of (data ?? []) as Row[]) {

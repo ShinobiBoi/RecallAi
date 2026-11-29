@@ -4,33 +4,40 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.containsExactly
-import assertk.assertions.isEqualTo
 import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.besha.recallai.core.designsystem.util.UiText
+import com.besha.recallai.core.domain.usecase.CreateCollectionUseCase
 import com.besha.recallai.core.domain.usecase.GetQuestionSuggestionsUseCase
 import com.besha.recallai.core.domain.usecase.GetRelativeTimeUseCase
 import com.besha.recallai.core.domain.usecase.ObserveChatThreadUseCase
+import com.besha.recallai.core.domain.usecase.ObserveCollectionsUseCase
 import com.besha.recallai.core.domain.usecase.RetryProcessingUseCase
 import com.besha.recallai.core.domain.usecase.SyncProcessingUpdatesUseCase
+import com.besha.recallai.core.domain.usecase.ValidateCollectionNameUseCase
 import com.besha.recallai.core.domain.util.DataError
 import com.besha.recallai.core.domain.util.Result
 import com.besha.recallai.core.model.ChatMessage
 import com.besha.recallai.core.model.ChatMessageStatus
 import com.besha.recallai.core.model.ChatRole
 import com.besha.recallai.core.model.ChatScope
+import com.besha.recallai.core.model.Collection
 import com.besha.recallai.core.model.Document
 import com.besha.recallai.core.model.DocumentError
 import com.besha.recallai.core.model.DocumentStatus
 import com.besha.recallai.core.testing.FakeChatRepository
+import com.besha.recallai.core.testing.FakeCollectionRepository
 import com.besha.recallai.core.testing.FakeDocumentRepository
 import com.besha.recallai.core.testing.MainDispatcherExtension
 import com.besha.recallai.feature.detail.domain.usecase.DeleteDocumentUseCase
 import com.besha.recallai.feature.detail.domain.usecase.GenerateSummaryUseCase
 import com.besha.recallai.feature.detail.domain.usecase.GetLocalDateUseCase
 import com.besha.recallai.feature.detail.domain.usecase.ObserveDocumentUseCase
+import com.besha.recallai.feature.detail.domain.usecase.SetDocumentCollectionsUseCase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -57,6 +64,7 @@ class DetailViewModelTest {
 
     private val repository = FakeDocumentRepository()
     private val chats = FakeChatRepository()
+    private val collections = FakeCollectionRepository()
     private val clock = Clock.fixed(Instant.parse("2026-11-27T12:00:00Z"), ZoneOffset.UTC)
     private var savedState = SavedStateHandle(mapOf(DetailRoute.ARG_DOCUMENT_ID to "1"))
 
@@ -71,6 +79,9 @@ class DetailViewModelTest {
         getLocalDate = GetLocalDateUseCase(clock),
         observeChatThread = ObserveChatThreadUseCase(chats),
         getSuggestions = GetQuestionSuggestionsUseCase(),
+        observeCollections = ObserveCollectionsUseCase(collections),
+        createCollection = CreateCollectionUseCase(collections, ValidateCollectionNameUseCase()),
+        setDocumentCollections = SetDocumentCollectionsUseCase(collections),
     )
 
     private fun document(
@@ -104,6 +115,71 @@ class DetailViewModelTest {
 
             repository.emitDocuments(listOf(document(status = DocumentStatus.READY)))
             assertThat(awaitItem().content).isInstanceOf<DetailContent.Ready>()
+        }
+    }
+
+    @Test
+    fun `the collection sheet starts from the memberships and Done saves the ticks`() = runTest {
+        repository.emitDocuments(listOf(document(status = DocumentStatus.READY)))
+        collections.collections.value = listOf(
+            Collection("a", "Biology", listOf("1"), 0, 1),
+            Collection("b", "Algebra", emptyList(), 0, 2),
+        )
+        val viewModel = createViewModel()
+        viewModel.state.test {
+            assertThat(expectMostRecentItem().memberCollections.map { it.name }).containsExactly("Biology")
+
+            viewModel.onAction(DetailAction.OnCollectionsClick)
+            assertThat(expectMostRecentItem().collectionsSelection).isEqualTo(setOf("a"))
+            viewModel.onAction(DetailAction.OnCollectionToggle("a"))
+            viewModel.onAction(DetailAction.OnCollectionToggle("b"))
+            viewModel.onAction(DetailAction.OnCollectionsConfirm)
+
+            val saved = expectMostRecentItem()
+            assertThat(saved.isCollectionsSheetVisible).isFalse()
+            assertThat(saved.memberCollections.map { it.name }).containsExactly("Algebra")
+        }
+    }
+
+    @Test
+    fun `a failed save keeps the sheet and its ticks open`() = runTest {
+        repository.emitDocuments(listOf(document(status = DocumentStatus.READY)))
+        collections.collections.value = listOf(Collection("a", "Biology", emptyList(), 0, 1))
+        collections.failure = DataError.Network.NO_INTERNET
+        val viewModel = createViewModel()
+        viewModel.state.test {
+            viewModel.onAction(DetailAction.OnCollectionsClick)
+            viewModel.onAction(DetailAction.OnCollectionToggle("a"))
+            viewModel.onAction(DetailAction.OnCollectionsConfirm)
+            val state = expectMostRecentItem()
+            assertThat(state.isCollectionsSheetVisible).isTrue()
+            assertThat(state.collectionsSelection).isEqualTo(setOf("a"))
+            assertThat(state.memberCollections).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a new collection from the sheet starts ticked, and a duplicate name stays in the dialog`() = runTest {
+        repository.emitDocuments(listOf(document(status = DocumentStatus.READY)))
+        collections.collections.value = listOf(Collection("a", "Biology", emptyList(), 0, 1))
+        val viewModel = createViewModel()
+        viewModel.state.test {
+            viewModel.onAction(DetailAction.OnCollectionsClick)
+            viewModel.onAction(DetailAction.OnNewCollectionClick)
+            viewModel.onAction(DetailAction.OnNewCollectionNameChange(" biology "))
+            viewModel.onAction(DetailAction.OnNewCollectionConfirm)
+            assertThat(expectMostRecentItem().newCollectionDialog?.error)
+                .isEqualTo(UiText.StringResource(DesignSystemR.string.collection_name_duplicate))
+
+            viewModel.onAction(DetailAction.OnNewCollectionNameChange("Subject A"))
+            viewModel.onAction(DetailAction.OnNewCollectionConfirm)
+            val state = expectMostRecentItem()
+            assertThat(state.newCollectionDialog).isNull()
+            val created = collections.collections.value.single { it.name == "Subject A" }
+            assertThat(state.collectionsSelection).isEqualTo(setOf(created.id))
+            // Nothing is saved for the document until Done.
+            assertThat(created.documentIds).isEmpty()
         }
     }
 

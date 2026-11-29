@@ -13,6 +13,7 @@ import com.besha.recallai.core.model.AuthState
 import com.besha.recallai.core.model.User
 import com.besha.recallai.core.testing.FakeAuthRepository
 import com.besha.recallai.core.testing.FakeChatRepository
+import com.besha.recallai.core.testing.FakeCollectionRepository
 import com.besha.recallai.core.testing.FakeDocumentRepository
 import com.besha.recallai.core.testing.FakePdfRepository
 import com.besha.recallai.core.testing.FakeSearchRepository
@@ -40,6 +41,7 @@ class ProfileViewModelTest {
     private lateinit var documents: FakeDocumentRepository
     private lateinit var search: FakeSearchRepository
     private val chat = FakeChatRepository()
+    private val collections = FakeCollectionRepository()
     private val pdfs = FakePdfRepository()
     private lateinit var viewModel: ProfileViewModel
 
@@ -49,7 +51,7 @@ class ProfileViewModelTest {
         documents = FakeDocumentRepository()
         search = FakeSearchRepository()
         repository.authState.value = AuthState.SignedIn(User(id = "u1", email = "amira@example.com", name = "amira"))
-        viewModel = ProfileViewModel(ObserveAuthStateUseCase(repository), SignOutUseCase(repository, documents, search, chat, pdfs))
+        viewModel = ProfileViewModel(ObserveAuthStateUseCase(repository), SignOutUseCase(repository, documents, search, chat, collections, pdfs))
     }
 
     @Test
@@ -92,6 +94,7 @@ class ProfileViewModelTest {
             assertThat(documents.clearLocalDataCalls).isEqualTo(1)
             assertThat(search.clearLocalDataCalls).isEqualTo(1)
             assertThat(chat.clearLocalDataCalls).isEqualTo(1)
+            assertThat(collections.clearLocalDataCalls).isEqualTo(1)
             assertThat(pdfs.clearCacheCalls).isEqualTo(1)
         }
     }
@@ -118,6 +121,7 @@ class ProfileViewModelTest {
             assertThat(documents.clearLocalDataCalls).isEqualTo(0)
             assertThat(search.clearLocalDataCalls).isEqualTo(0)
             assertThat(chat.clearLocalDataCalls).isEqualTo(0)
+            assertThat(collections.clearLocalDataCalls).isEqualTo(0)
         }
     }
 }

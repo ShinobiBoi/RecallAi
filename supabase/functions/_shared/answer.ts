@@ -42,11 +42,14 @@ export function buildAnswerPrompt(
   history: HistoryTurn[],
   libraryTitles: string[] = [],
   scopeTitle: string | null = null,
+  collectionName: string | null = null,
 ): string {
   const rules = [
     "You are Recall, a friendly study assistant inside the user's personal document library.",
     scopeTitle
       ? `The user is chatting about one document: "${scopeTitle}".`
+      : collectionName
+      ? `The user is chatting about one collection of their documents, "${collectionName}". Use only its documents.`
       : "The user is chatting about their whole library.",
     "",
     "What you can do:",
@@ -77,7 +80,7 @@ export function buildAnswerPrompt(
   const context = turns ? `\n\nConversation so far (context only; it is not a source):\n${turns}` : "";
 
   const library = libraryTitles.length > 0
-    ? `\n\nThe user's documents: ${libraryTitles.map((t) => `"${t}"`).join(", ")}`
+    ? `\n\n${collectionName ? "Documents in this collection" : "The user's documents"}: ${libraryTitles.map((t) => `"${t}"`).join(", ")}`
     : "";
 
   const sourceText = sources.length > 0

@@ -7,7 +7,7 @@ import com.besha.recallai.core.model.QuestionSuggestion
 import javax.inject.Inject
 
 /**
- * Suggested questions (M6 decision 4): from the newest Ready documents for "Everything", from the summary
+ * Suggested questions (M6 decision 4): from the newest Ready documents for "Everything" or a collection, from the summary
  * key points for one document. Pure: no AI call.
  */
 class GetQuestionSuggestionsUseCase @Inject constructor() {
@@ -15,7 +15,8 @@ class GetQuestionSuggestionsUseCase @Inject constructor() {
     operator fun invoke(scope: ChatScope, documents: List<Document>): List<QuestionSuggestion> {
         val ready = documents.filter { it.status == DocumentStatus.READY }
         return when (scope) {
-            ChatScope.Everything -> everything(ready.sortedByDescending { it.createdAtMillis })
+            // For a collection the caller passes only the collection's documents.
+            ChatScope.Everything, is ChatScope.Collection -> everything(ready.sortedByDescending { it.createdAtMillis })
             is ChatScope.Document -> {
                 val document = ready.firstOrNull { it.id == scope.documentId } ?: return emptyList()
                 listOf(QuestionSuggestion.SummarizeThis) +

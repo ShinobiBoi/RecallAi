@@ -65,6 +65,17 @@
     <string name="info_passages">Passages indexed</string>
     <string name="info_status">Status</string>
     <string name="info_unknown">—</string>
+    <string name="info_collection">Collection</string>
+    <string name="collections_none">None</string>
+    <plurals name="collections_count">
+        <item quantity="one">%1$d collection</item>
+        <item quantity="other">%1$d collections</item>
+    </plurals>
+    <string name="collections_sheet_title">Collections</string>
+    <string name="collections_sheet_body">Tick the collections this document belongs to.</string>
+    <string name="collections_sheet_empty">You have no collections yet. Make one to group documents, like one subject\'s lectures.</string>
+    <string name="collections_sheet_new">New collection</string>
+    <string name="collections_sheet_done">Done</string>
 
     <string name="action_delete_document">Delete document</string>
     <string name="action_remove_document">Remove document</string>

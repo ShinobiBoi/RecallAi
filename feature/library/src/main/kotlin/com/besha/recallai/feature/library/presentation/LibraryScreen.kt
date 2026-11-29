@@ -43,9 +43,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -60,10 +60,11 @@ import com.besha.recallai.core.designsystem.theme.RecallTheme
 import com.besha.recallai.core.designsystem.util.ObserveAsEvents
 import com.besha.recallai.core.designsystem.util.UiText
 import com.besha.recallai.core.model.DocumentStatus
-import com.besha.recallai.feature.library.R
 import com.besha.recallai.core.model.RelativeTime
+import com.besha.recallai.feature.library.R
 import com.besha.recallai.feature.library.domain.TimeOfDay
 import com.besha.recallai.feature.library.presentation.components.AddPdfSheet
+import com.besha.recallai.feature.library.presentation.components.CollectionsRow
 import com.besha.recallai.feature.library.presentation.components.DocumentRow
 import com.besha.recallai.feature.library.presentation.components.DocumentRowSkeleton
 import kotlinx.coroutines.launch
@@ -75,6 +76,9 @@ internal fun LibraryRoot(
     onSearchClick: () -> Unit,
     onProfileClick: () -> Unit,
     onDocumentClick: (documentId: String) -> Unit,
+    onCollectionsClick: () -> Unit,
+    onCollectionClick: (collectionId: String) -> Unit,
+    onNewCollectionClick: () -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -101,6 +105,9 @@ internal fun LibraryRoot(
         onSearchClick = onSearchClick,
         onProfileClick = onProfileClick,
         onDocumentClick = onDocumentClick,
+        onCollectionsClick = onCollectionsClick,
+        onCollectionClick = onCollectionClick,
+        onNewCollectionClick = onNewCollectionClick,
         onUploadPdfClick = {
             viewModel.onAction(LibraryAction.OnAddSheetDismiss)
             pdfPicker.launch(arrayOf(PDF_MIME_TYPE))
@@ -118,6 +125,9 @@ internal fun LibraryScreen(
     onProfileClick: () -> Unit,
     onDocumentClick: (documentId: String) -> Unit,
     onUploadPdfClick: () -> Unit,
+    onCollectionsClick: () -> Unit = {},
+    onCollectionClick: (collectionId: String) -> Unit = {},
+    onNewCollectionClick: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
@@ -172,6 +182,14 @@ internal fun LibraryScreen(
                         )
                     }
                     else -> {
+                        item(key = "collections") {
+                            CollectionsRow(
+                                collections = state.collections,
+                                onSeeAllClick = onCollectionsClick,
+                                onCollectionClick = onCollectionClick,
+                                onNewCollectionClick = onNewCollectionClick,
+                            )
+                        }
                         val row: @Composable LazyItemScope.(DocumentUi) -> Unit = { document ->
                             DocumentRow(
                                 document = document,

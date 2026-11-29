@@ -16,19 +16,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +47,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.besha.recallai.core.designsystem.components.CollectionNameDialog
 import com.besha.recallai.core.designsystem.components.DocumentStatusBadge
 import com.besha.recallai.core.designsystem.components.ProgressRing
 import com.besha.recallai.core.designsystem.components.RecallButton
@@ -66,6 +68,7 @@ import com.besha.recallai.feature.detail.R
 import com.besha.recallai.feature.detail.presentation.components.AskTab
 import com.besha.recallai.feature.detail.presentation.components.DeleteDocumentDialog
 import com.besha.recallai.feature.detail.presentation.components.DetailsSection
+import com.besha.recallai.feature.detail.presentation.components.DocumentCollectionsSheet
 import com.besha.recallai.feature.detail.presentation.components.DocumentHeader
 import com.besha.recallai.feature.detail.presentation.components.PreviewInfo
 import com.besha.recallai.feature.detail.presentation.components.PreviewSummary
@@ -138,6 +141,28 @@ internal fun DetailScreen(
             }
         }
     }
+    if (state.isCollectionsSheetVisible) {
+        DocumentCollectionsSheet(
+            collections = state.collections,
+            selection = state.collectionsSelection,
+            isSaving = state.isSavingCollections,
+            onToggle = { onAction(DetailAction.OnCollectionToggle(it)) },
+            onNewCollection = { onAction(DetailAction.OnNewCollectionClick) },
+            onConfirm = { onAction(DetailAction.OnCollectionsConfirm) },
+            onDismiss = { onAction(DetailAction.OnCollectionsDismiss) },
+        )
+    }
+    state.newCollectionDialog?.let { dialog ->
+        CollectionNameDialog(
+            isRename = false,
+            name = dialog.name,
+            error = dialog.error?.asString(),
+            isSaving = dialog.isSaving,
+            onNameChange = { onAction(DetailAction.OnNewCollectionNameChange(it)) },
+            onConfirm = { onAction(DetailAction.OnNewCollectionConfirm) },
+            onDismiss = { onAction(DetailAction.OnNewCollectionDismiss) },
+        )
+    }
     if (state.isDeleteDialogVisible) {
         DeleteDocumentDialog(
             title = state.title,
@@ -145,6 +170,14 @@ internal fun DetailScreen(
             onDismiss = { onAction(DetailAction.OnDeleteDismiss) },
         )
     }
+}
+
+/** "None", the collection's name, or "3 collections". */
+@Composable
+private fun collectionsValue(members: List<DocumentCollectionUi>): String = when (members.size) {
+    0 -> stringResource(R.string.collections_none)
+    1 -> members.first().name
+    else -> pluralStringResource(R.plurals.collections_count, members.size, members.size)
 }
 
 @Composable
@@ -359,6 +392,8 @@ private fun ReadyBody(
                     status = content.status,
                     isDeleting = state.isDeleting,
                     onDelete = { onAction(DetailAction.OnDeleteClick) },
+                    collectionsValue = collectionsValue(state.memberCollections),
+                    onCollectionsClick = { onAction(DetailAction.OnCollectionsClick) },
                 )
                 DetailTab.ASK -> Unit // drawn above, with its own scrolling and input bar
             }

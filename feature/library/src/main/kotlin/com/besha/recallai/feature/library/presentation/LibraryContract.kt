@@ -22,6 +22,8 @@ internal data class LibraryState(
     val isAddSheetOpen: Boolean = false,
     /** A picked PDF is being copied and checked. */
     val isImporting: Boolean = false,
+    /** The user's collections, most recently updated first (M7). */
+    val collections: List<CollectionCardUi> = emptyList(),
 ) {
     val isEmpty: Boolean get() = !isLoading && processing.isEmpty() && needsAttention.isEmpty() && recent.isEmpty()
 }
@@ -38,6 +40,13 @@ internal data class DocumentUi(
     val statusLine: UiText? = null,
     /** A Retry for this document is being sent. */
     val isRetrying: Boolean = false,
+)
+
+/** A card of the Library's Collections row (M7). */
+internal data class CollectionCardUi(
+    val id: String,
+    val name: String,
+    val documentCount: Int,
 )
 
 internal sealed interface LibraryAction {

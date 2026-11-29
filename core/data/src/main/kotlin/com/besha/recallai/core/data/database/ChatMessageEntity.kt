@@ -5,7 +5,8 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * Cached chat message (M6). [scopeKey] is the thread: [EVERYTHING_SCOPE] or a document id. Threads are
+ * Cached chat message (M6). [scopeKey] is the thread: [EVERYTHING_SCOPE], a document id, or
+ * [COLLECTION_SCOPE_PREFIX] + a collection id (M7). Threads are
  * replaced as a whole on refresh, so there's no separate session table locally.
  */
 @Entity(
@@ -24,5 +25,6 @@ internal data class ChatMessageEntity(
 ) {
     companion object {
         const val EVERYTHING_SCOPE = "everything"
+        const val COLLECTION_SCOPE_PREFIX = "collection:"
     }
 }

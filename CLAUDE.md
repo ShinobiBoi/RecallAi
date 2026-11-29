@@ -30,12 +30,12 @@ Recall AI is an Android app. Users upload PDFs, get summaries, ask questions ans
 - Secrets: the app holds only the Supabase URL and anon key (`local.properties` → BuildConfig). Never put the Gemini key or a service-role key in the app or in git.
 - Every table has `user_id` and the RLS policy `user_id = auth.uid()`.
 - Keep user-facing strings in the owning module's `strings.xml` (shared ones in `core:designsystem`). Inject a `@Dispatcher(IO)` dispatcher only where blocking work switches threads; ViewModels never touch dispatchers.
-- MVP scope is fixed in `docs/PLAN.md` §1. Don't build out-of-scope features (OCR, notes, flashcards, quizzes, collections, tags, Google sign-in).
+- MVP scope is fixed in `docs/PLAN.md` §1. Don't build out-of-scope features (OCR, notes, flashcards, quizzes, tags, Google sign-in). Collections were moved into scope on 2026-11-28 by the user (M7).
 
 ## UI / design
 - **For all UI work, read `design/README.md` first,** then the matching file in `design/screens/` (with `design/tokens.css`). The canonical canvas is linked in the README.
 - Colours, type and shapes come from the theme (`core:designsystem/theme`, mapped from the design tokens). Icons come from `RecallIcons` (the design's own glyphs); no material-icons-extended. **No hard-coded hex values or font sizes in screens.** Support light and dark themes, with dynamic color off.
-- Use Material 3 components restyled to match the design. Hide the out-of-scope elements listed in the README (4-tab nav: Library, Search, Ask, Profile).
+- Use Material 3 components restyled to match the design. Hide the out-of-scope elements listed in the README (4-tab nav: Library, Search, Ask, Profile). Collections UI is shown from M7 on; tags stay hidden.
 
 ## Skills to use
 These are installed as plugin skills. Use them when their topic comes up:

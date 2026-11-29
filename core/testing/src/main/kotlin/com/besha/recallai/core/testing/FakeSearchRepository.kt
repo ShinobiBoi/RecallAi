@@ -19,13 +19,17 @@ class FakeSearchRepository : SearchRepository {
     val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
 
     val searches = mutableListOf<String>()
+
+    /** The collection id of each search, in order (null = all documents). */
+    val searchCollections = mutableListOf<String?>()
     var clearLocalDataCalls = 0
         private set
 
     val recents = MutableStateFlow<List<String>>(emptyList())
 
-    override suspend fun search(query: String): Result<List<SearchHit>, DataError.Network> {
+    override suspend fun search(query: String, collectionId: String?): Result<List<SearchHit>, DataError.Network> {
         searches += query
+        searchCollections += collectionId
         gates[query]?.await()
         return resultsByQuery[query] ?: searchResult
     }

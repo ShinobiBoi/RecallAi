@@ -15,9 +15,10 @@ Recall AI is an Android app where a user uploads PDFs and gets a summary of each
 - RAG chat (one document or everything) with streamed answers and numbered citations
 - PDF viewer that opens at the cited page
 - Semantic search across all documents
+- Collections: named lists of your documents; Ask and Search can be scoped to one collection (added 2026-11-28, M7)
 - Light + dark theme from the design tokens
 
-**Out of scope:** images/OCR, scanned PDFs without a text layer, DOCX/TXT, notes, flashcards, quizzes, collections, tags, Google sign-in, sharing, offline chat/search. (First-run onboarding was added on 2026-11-22 at the user's request and is part of M1.) Changed 2026-11-28 by the user: chat may *write* a quiz, summary or explanation as an ordinary reply from your documents. Quiz and flashcard *features* (their own screens, scoring, decks) stay out of scope.
+**Out of scope:** images/OCR, scanned PDFs without a text layer, DOCX/TXT, notes, flashcards, quizzes, tags, Google sign-in, sharing, offline chat/search. (First-run onboarding was added on 2026-11-22 at the user's request and is part of M1.) Changed 2026-11-28 by the user: chat may *write* a quiz, summary or explanation as an ordinary reply from your documents. Quiz and flashcard *features* (their own screens, scoring, decks) stay out of scope. Changed 2026-11-28 by the user: **collections are in scope** (M7) so a user can group e.g. one subject's lecture PDFs and ask or search only inside them; tags stay out.
 
 ## 2. Key decisions
 
@@ -88,7 +89,9 @@ Every table has `user_id uuid` and the RLS policy `user_id = auth.uid()` for sel
 |---|---|
 | `documents` | id, user_id, title, file_name, storage_path, size_bytes, page_count, status (`uploading`, `extracting`, `embedding`, `summarizing`, `ready`, `failed`), progress (0–100), error, summary jsonb `{text, key_points:[{text, page}]}`, created_at, updated_at |
 | `chunks` | id, document_id (cascade), user_id, page, chunk_index, content, token_count, embedding `vector(768)` + HNSW index |
-| `chat_sessions` | id, user_id, document_id (nullable; null means "Everything"), title, created_at |
+| `chat_sessions` | id, user_id, document_id (nullable; null means "Everything"), collection_id (nullable, M7; at most one of the two), title, created_at |
+| `collections` (M7) | id, user_id, name (1–40, unique per user ignoring case), created_at, updated_at |
+| `collection_documents` (M7) | collection_id (cascade), document_id (cascade), user_id, added_at; pk (collection_id, document_id) |
 | `chat_messages` | id, session_id (cascade), user_id, role (`user`/`assistant`), content, citations jsonb `[{n, document_id, page, chunk_id, snippet}]`, created_at |
 
 Storage bucket `pdfs`, private, with the path `{user_id}/{document_id}.pdf`. Storage RLS limits each user to their own folder.
@@ -115,11 +118,11 @@ Edge ingest:  status=embedding ─► chunk (~800 tokens, ~100 overlap, never ac
 Edge summarize: sample/condense chunks ─► Gemini ─► summary {text, key_points with page}
 
 SEARCH
-App ─► /functions/search {query, document_id?} ─► embed query ─► rpc match_chunks(k, threshold)
+App ─► /functions/search {query, collection_id?} ─► embed query ─► rpc match_chunks(k, threshold)
     ─► passages [{document, page, snippet, score}]
 
 CHAT (RAG)
-App ─► /functions/chat {session_id, question, document_id?}  (SSE)
+App ─► /functions/chat {session_id, question, document_id? | collection_id?}  (SSE)
 Edge: save user msg ─► embed question ─► match_chunks top-k ─► below threshold ⇒ "no answer" event
       ─► prompt: answer ONLY from numbered sources, cite [n] ─► stream tokens (event: token)
       ─► final event: citations [{n, document_id, page, chunk_id, snippet}] ─► save assistant msg
@@ -167,11 +170,19 @@ Download PDF from Storage to cache (once) ─► PdfRenderer opens the cited pag
   - Depends on: M3. Viewer deep-link is added in M6.
   - Screens: Search, SearchResults.
 
-- [ ] **M6: Chat + citations + viewer**
+- [x] **M6: Chat + citations + viewer**
+  - Status: done on 2026-11-28, marked done by the user after the device test ("tested and works fine"). Plan: `docs/milestones/M6-chat-viewer.md`. Migration "chat" applied, `chat` v2 deployed.
   - Goal: add `chat_sessions` and `chat_messages`, the `chat` SSE function, and the Ask tab with a scope selector (this document or everything). Build streaming bubbles, citation chips, the no-answer state, and the PDF viewer at the cited page. Connect the search results to the viewer.
   - Demo: ask a question, watch the answer stream in, tap citation [1] to open the PDF at that page, go back, and find the chat history still there.
   - Depends on: M3 (M4/M5 not required).
   - Screens: AskEmpty, AskStreaming, AskAnswer, AskNoAnswer, AskScope, DetailAsk, Viewer.
+
+- [ ] **M7: Collections (scoped Ask and Search)**
+  - Added 2026-11-28 at the user's request (scope change: collections were out of the MVP). Plan: `docs/milestones/M7-collections.md`, **approved by the user on 2026-11-28** (open questions A and B take the plan's defaults). **Code complete on 2026-11-28; migration "collections" applied, `search` v2 and `chat` v3 deployed (with the user's OK); no device demo yet.**
+  - Goal: `collections` + `collection_documents` tables with RLS, `match_chunks` v3 with a collection filter, `search` v2 and `chat` v3 taking `collection_id`, Room v6 cache, `:feature:collections` (list + detail), the Library Collections row, the Detail "Collection" row, and a Collection option in the Ask and Search scope sheets.
+  - Demo: create "Subject A" with two lecture PDFs, ask and search scoped to it, and see results and citations only from those two.
+  - Depends on: M6.
+  - Screens: Collections (from the canvas, Tags hidden), a collection detail screen built from existing parts, AskScope (Collection option), Main (Collections row), DetailInfo (Collection row).
 
 ## 8. Risks and open questions
 
@@ -190,6 +201,13 @@ Download PDF from Storage to cache (once) ─► PdfRenderer opens the cited pag
 | Open: password reset | Not in MVP. The "Forgot password" link stays hidden. |
 
 ## Notes for next session
+- 2026-11-28 (M7 server): **migration "collections" applied, `search` v2 and `chat` v3 deployed** (with the user's OK; both ACTIVE, `verify_jwt` on, deployed as `<name>/index.ts` + `_shared/*`). `set_config('hnsw.iterative_scan', ...)` works for `authenticated` (checked first). Checks in a rolled-back transaction as the real user: duplicate name in another case refused; a collection-filtered `match_chunks` with another document's chunk as the query returned 20 rows, all from the member document (unfiltered also 20); a second thread for the same collection and a thread with both scopes refused; another user sees 0 collections, can't link a document into the first user's collection (RLS) and gets 0 rows from its filter; anon is denied the RPC and the tables. The `updated_at` bump can't show inside one transaction (`now()` is fixed), so check it in the demo. Smoke test: no token → gateway 401, anon key → the function's own 401 for both. Advisors: only the 2 old warnings. **Next:** install the new build and run the M7 demo (`docs/milestones/M7-collections.md`); nothing committed yet.
+- 2026-11-28 (M7 code): **M7 collections code complete; Supabase not applied/deployed yet, no device demo** (plan, release order and "Deviations": `docs/milestones/M7-collections.md`).
+  - Server (written, not applied): migration `20261130000000_collections.sql` (`collections` with a case-insensitive unique name per user, `collection_documents` join table whose insert/update policies also check the user owns both the collection and the document, a trigger that bumps `collections.updated_at`, explicit grants, `chat_sessions.collection_id` + one-scope check + rebuilt unique index, `match_chunks` v3 with `filter_collection_id` and `hnsw.iterative_scan = relaxed_order`). `search` v2 (`collection_id`), `chat` v3 (`collection_id`: 404 unknown, 409 `empty_collection`, prompt names the collection and its documents), `_shared/answer.ts` (`collectionName`).
+  - App: Room v6 (`collections`, `collection_documents`, no FKs: reads join `documents`), `CollectionRepository` (+ fake), `ChatScope.Collection` (cache key `collection:<id>`), `ChatRemoteDataSource.fetchSession` now filters `collection_id` too (Everything and collection threads both have a null `document_id`), new `:feature:collections` (list + detail + Add documents sheet), Library Collections row, Detail Collection row + sheet, Ask scope sheet sections, Search scope chip/sheet, sign-out clears collections. 331 unit tests pass, `assembleDebug` passes.
+  - **Next:** with the user's OK, apply the migration, then deploy `search` + `chat` (with `_shared/*`), run the checks in the milestone (cross-user link refused, filtered `match_chunks`, advisors), then the device demo. Verify `set_config('hnsw.iterative_scan', ...)` is allowed for this role (the `ef_search` function-level SET wasn't); if not, drop that line.
+  - Gotcha: Git Bash heredocs with triple quotes or apostrophes broke again here; editing through a Python script file in the scratchpad worked.
+- 2026-11-28 (latest): **Scope change: collections added as M7** (user's request: group documents, e.g. two lecture PDFs of one subject, then Ask/Search only inside that collection). PLAN §1, §5, §6, §7 and the CLAUDE.md out-of-scope list updated; tags stay out. Plan written and **approved** as written: `docs/milestones/M7-collections.md` (A: full UI with Library row, Collections screen and collection detail; B: Search scope not remembered). `design/screens/Collections.html` copied from the canvas. No code yet. M6 was then ticked (user tested it on a device) and M7 coding started. Gotcha to remember: filtered HNSW scans can return too few rows for a small collection; M7 turns on `hnsw.iterative_scan` in `match_chunks` v3.
 - 2026-11-28 (later): **chat made conversational, `chat` v2 deployed** (with the user's OK) after the first device test: a quiz request got "No answer found" (the prompt allowed only questions, and a task with no topic matched nothing above 0.65). Now: tasks (quiz, summary, explanation), small talk, clarifying questions; retrieval floor 0.45, top 8, previous question matched too, 8 spread passages in a document chat; plain text; copy button on answers (needs a new app build). Details: "Change after the first device test" in `docs/milestones/M6-chat-viewer.md`. Smoke test: anon key → the function's own 401. Not run on a real conversation yet; nothing committed.
 - 2026-11-28: **M6 code complete, migration "chat" applied and `chat` v1 deployed** (with the user's OK); device demo not run yet (plan + "Deviations": `docs/milestones/M6-chat-viewer.md`).
   - Server: `chat_sessions` / `chat_messages` with RLS (4 policies each) and grants for `authenticated` only (anon: permission denied). `match_chunks` is now the 4-argument version (`filter_document_id default null`); the 3-argument one was dropped, `search` v1 keeps working through the default. A document-filtered call returned 6 rows, all from that document. `chat` is ACTIVE, `verify_jwt` on, deployed as `chat/index.ts` + `_shared/{config,gemini,answer}.ts`. Smoke test: no token → gateway 401, anon key → the function's own 401. Advisors: only the old warnings.

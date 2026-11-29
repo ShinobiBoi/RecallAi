@@ -12,6 +12,8 @@ import assertk.assertions.isTrue
 import com.besha.recallai.core.designsystem.util.UiText
 import com.besha.recallai.core.domain.usecase.GetQuestionSuggestionsUseCase
 import com.besha.recallai.core.domain.usecase.ObserveChatThreadUseCase
+import com.besha.recallai.core.domain.usecase.ObserveCollectionsUseCase
+import com.besha.recallai.core.domain.usecase.RefreshCollectionsUseCase
 import com.besha.recallai.core.domain.util.DataError
 import com.besha.recallai.core.domain.util.Result
 import com.besha.recallai.core.model.ChatMessage
@@ -19,10 +21,13 @@ import com.besha.recallai.core.model.ChatMessageStatus
 import com.besha.recallai.core.model.ChatRole
 import com.besha.recallai.core.model.ChatScope
 import com.besha.recallai.core.model.ChatStreamEvent
+import com.besha.recallai.core.model.Collection
 import com.besha.recallai.core.model.Document
 import com.besha.recallai.core.model.DocumentStatus
 import com.besha.recallai.core.model.MarkedSegment
+import com.besha.recallai.core.model.QuestionSuggestion
 import com.besha.recallai.core.testing.FakeChatRepository
+import com.besha.recallai.core.testing.FakeCollectionRepository
 import com.besha.recallai.core.testing.FakeDocumentRepository
 import com.besha.recallai.core.testing.MainDispatcherExtension
 import com.besha.recallai.feature.ask.domain.usecase.AskQuestionUseCase
@@ -48,6 +53,7 @@ class AskViewModelTest {
 
     private val chats = FakeChatRepository()
     private val documents = FakeDocumentRepository()
+    private val collections = FakeCollectionRepository()
 
     private fun doc(id: String) = Document(
         id = id,
@@ -67,6 +73,8 @@ class AskViewModelTest {
         savedStateHandle = savedState,
         observeChatThread = ObserveChatThreadUseCase(chats),
         observeLibrary = ObserveLibraryUseCase(documents),
+        observeCollections = ObserveCollectionsUseCase(collections),
+        refreshCollections = RefreshCollectionsUseCase(collections),
         getSuggestions = GetQuestionSuggestionsUseCase(),
         askQuestion = AskQuestionUseCase(chats),
         refreshChat = RefreshChatUseCase(chats),
@@ -205,6 +213,46 @@ class AskViewModelTest {
             val state = expectMostRecentItem()
             assertThat(state.scope).isEqualTo(ChatScope.Document("d22"))
             assertThat(state.input).isEqualTo("half a quest")
+        }
+    }
+
+    @Test
+    fun `a collection route scopes to it, lists collections and asks there with its own suggestions`() = runTest {
+        collections.collections.value = listOf(
+            Collection("c1", "Subject A", listOf("d22"), 0, 1),
+            Collection("c2", "Empty", emptyList(), 0, 2),
+        )
+        val viewModel = createViewModel(SavedStateHandle(mapOf(ARG_COLLECTION_ID to "c1")))
+        viewModel.state.test {
+            val state = expectMostRecentItem()
+            assertThat(state.scope).isEqualTo(ChatScope.Collection("c1"))
+            assertThat(state.collectionName).isEqualTo("Subject A")
+            assertThat(state.scopeName).isEqualTo("Subject A")
+            val options = state.scopeOptions.filter { it.scope is ChatScope.Collection }
+            assertThat(options.map { it.title to it.isEnabled }).containsExactly("Empty" to false, "Subject A" to true)
+            assertThat(options.last().readyCount).isEqualTo(1)
+            // Suggestions come from the collection's own document only.
+            assertThat(state.suggestions).containsExactly(
+                QuestionSuggestion.Summarize("Doc d22"),
+                QuestionSuggestion.KeyPointsOf("Doc d22"),
+            )
+        }
+        viewModel.onAction(AskAction.OnInputChange("What is in it?"))
+        viewModel.onAction(AskAction.OnSend)
+        assertThat(chats.asked).containsExactly(ChatScope.Collection("c1") to "What is in it?")
+        assertThat(ChatScope.Collection("c1") in chats.refreshed).isTrue()
+        assertThat(collections.refreshCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun `a collection scope picked in the sheet survives process death`() = runTest {
+        collections.collections.value = listOf(Collection("c1", "Subject A", listOf("d1"), 0, 1))
+        val savedState = SavedStateHandle()
+        createViewModel(savedState).onAction(AskAction.OnScopeApply(ChatScope.Collection("c1")))
+
+        val restored = createViewModel(SavedStateHandle(savedState.keys().associateWith { savedState.get<Any>(it) }))
+        restored.state.test {
+            assertThat(expectMostRecentItem().scope).isEqualTo(ChatScope.Collection("c1"))
         }
     }
 

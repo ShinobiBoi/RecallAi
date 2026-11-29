@@ -50,6 +50,8 @@ import com.besha.recallai.feature.search.presentation.components.PreviewPassage
 import com.besha.recallai.feature.search.presentation.components.RecentSearchRow
 import com.besha.recallai.feature.search.presentation.components.ResultGroupHeader
 import com.besha.recallai.feature.search.presentation.components.SearchField
+import com.besha.recallai.feature.search.presentation.components.SearchScopeChip
+import com.besha.recallai.feature.search.presentation.components.SearchScopeSheet
 import java.util.Locale
 
 @Composable
@@ -110,6 +112,7 @@ internal fun SearchScreen(
                     modifier = Modifier.weight(1f),
                 )
             }
+            ScopeChipRow(state, onAction)
         } else {
             Text(
                 text = stringResource(R.string.search_title),
@@ -128,6 +131,7 @@ internal fun SearchScreen(
                     .padding(horizontal = 20.dp)
                     .padding(top = 16.dp),
             )
+            ScopeChipRow(state, onAction)
         }
 
         Box(
@@ -136,7 +140,7 @@ internal fun SearchScreen(
                 .fillMaxWidth(),
         ) {
             if (state.isShowingResults) {
-                ResultsBody(state.results, onAction, onResultClick)
+                ResultsBody(state.results, isCollection = state.collectionId != null, onAction, onResultClick)
             } else {
                 RecentsBody(
                     recents = state.recentSearches,
@@ -148,6 +152,26 @@ internal fun SearchScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ScopeChipRow(state: SearchState, onAction: (SearchAction) -> Unit) {
+    if (state.showsScopeChip) {
+        SearchScopeChip(
+            collectionName = state.collectionName,
+            isCollection = state.collectionId != null,
+            onClick = { onAction(SearchAction.OnScopeClick) },
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp),
+        )
+    }
+    if (state.isScopeSheetVisible) {
+        SearchScopeSheet(
+            selectedCollectionId = state.collectionId,
+            options = state.scopeOptions,
+            onSelect = { onAction(SearchAction.OnScopeSelect(it)) },
+            onDismiss = { onAction(SearchAction.OnScopeDismiss) },
+        )
     }
 }
 
@@ -206,6 +230,7 @@ private fun RecentsBody(
 @Composable
 private fun ResultsBody(
     results: SearchResults,
+    isCollection: Boolean,
     onAction: (SearchAction) -> Unit,
     onResultClick: (SearchResultTarget) -> Unit,
 ) {
@@ -215,7 +240,20 @@ private fun ResultsBody(
         SearchResults.Empty -> EmptyPlaceholder(
             icon = RecallIcons.Search,
             title = stringResource(R.string.results_empty_title),
-            body = stringResource(R.string.results_empty_body),
+            body = stringResource(if (isCollection) R.string.results_empty_body_collection else R.string.results_empty_body),
+            action = if (isCollection) {
+                {
+                    RecallButton(
+                        text = stringResource(R.string.search_all_instead),
+                        onClick = { onAction(SearchAction.OnScopeSelect(null)) },
+                        style = RecallButtonStyle.Tonal,
+                        leadingIcon = RecallIcons.Library,
+                        height = 44.dp,
+                    )
+                }
+            } else {
+                null
+            },
         )
         is SearchResults.Error -> ErrorResults(results.message, onRetry = { onAction(SearchAction.OnRetry) })
         is SearchResults.Content -> LazyColumn(

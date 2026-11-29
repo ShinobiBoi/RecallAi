@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.besha.recallai.core.designsystem.util.toUiText
+import com.besha.recallai.core.domain.usecase.ObserveCollectionsUseCase
+import com.besha.recallai.core.domain.usecase.RefreshCollectionsUseCase
 import com.besha.recallai.core.domain.util.onFailure
 import com.besha.recallai.core.domain.util.onSuccess
 import com.besha.recallai.feature.search.domain.usecase.ClearRecentSearchesUseCase
@@ -32,22 +34,36 @@ internal class SearchViewModel @Inject constructor(
     private val searchDocuments: SearchDocumentsUseCase,
     private val removeRecentSearch: RemoveRecentSearchUseCase,
     private val clearRecentSearches: ClearRecentSearchesUseCase,
+    observeCollections: ObserveCollectionsUseCase,
+    private val refreshCollections: RefreshCollectionsUseCase,
 ) : ViewModel() {
 
     private val ui = MutableStateFlow(
         SearchState(
             query = savedStateHandle.get<String>(KEY_QUERY).orEmpty(),
             submittedQuery = savedStateHandle.get<String>(KEY_SUBMITTED),
+            // A scope chosen here wins over the route's (process death); KEY_ALL marks "all documents".
+            collectionId = when (val saved = savedStateHandle.get<String>(KEY_SCOPE)) {
+                null -> savedStateHandle.get<String>(ARG_COLLECTION_ID)?.takeIf { it.isNotBlank() }
+                KEY_ALL -> null
+                else -> saved
+            },
         ),
     )
 
     private var searchJob: Job? = null
 
-    val state: StateFlow<SearchState> = combine(ui, observeRecentSearches()) { ui, recents ->
-        ui.copy(recentSearches = recents)
+    val state: StateFlow<SearchState> = combine(ui, observeRecentSearches(), observeCollections()) { ui, recents, collections ->
+        ui.copy(
+            recentSearches = recents,
+            collectionName = ui.collectionId?.let { id -> collections.firstOrNull { it.id == id }?.name },
+            scopeOptions = collections.sortedBy { it.name.lowercase() }
+                .map { SearchScopeOptionUi(it.id, it.name, it.documentCount) },
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ui.value)
 
     init {
+        viewModelScope.launch { refreshCollections() } // silent: the cached collections still show offline
         // After process death the results are gone; run the last search again.
         ui.value.submittedQuery?.let(::runSearch)
     }
@@ -62,7 +78,18 @@ internal class SearchViewModel @Inject constructor(
             SearchAction.OnClearQuery -> setQuery("")
             SearchAction.OnBackClick -> backToRecents()
             SearchAction.OnRetry -> ui.value.submittedQuery?.let(::runSearch)
+            SearchAction.OnScopeClick -> ui.update { it.copy(isScopeSheetVisible = true) }
+            SearchAction.OnScopeDismiss -> ui.update { it.copy(isScopeSheetVisible = false) }
+            is SearchAction.OnScopeSelect -> selectScope(action.collectionId)
         }
+    }
+
+    /** A new scope searches the shown query again right away. */
+    private fun selectScope(collectionId: String?) {
+        val changed = collectionId != ui.value.collectionId
+        savedStateHandle[KEY_SCOPE] = collectionId ?: KEY_ALL
+        ui.update { it.copy(collectionId = collectionId, isScopeSheetVisible = false) }
+        if (changed) ui.value.submittedQuery?.let(::runSearch)
     }
 
     private fun setQuery(query: String) {
@@ -82,8 +109,9 @@ internal class SearchViewModel @Inject constructor(
     private fun runSearch(query: String) {
         searchJob?.cancel()
         ui.update { it.copy(results = SearchResults.Loading) }
+        val collectionId = ui.value.collectionId
         searchJob = viewModelScope.launch {
-            searchDocuments(query)
+            searchDocuments(query, collectionId)
                 .onSuccess { hits -> ui.update { it.copy(results = hits.toSearchResults(query)) } }
                 .onFailure { error -> ui.update { it.copy(results = SearchResults.Error(error.toUiText())) } }
         }
@@ -99,5 +127,7 @@ internal class SearchViewModel @Inject constructor(
     private companion object {
         const val KEY_QUERY = "search_query"
         const val KEY_SUBMITTED = "search_submitted"
+        const val KEY_SCOPE = "search_scope"
+        const val KEY_ALL = "all"
     }
 }

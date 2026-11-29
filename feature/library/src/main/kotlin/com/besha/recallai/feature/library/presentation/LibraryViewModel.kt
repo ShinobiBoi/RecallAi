@@ -4,16 +4,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.besha.recallai.core.designsystem.util.initialGrapheme
 import com.besha.recallai.core.designsystem.util.toUiText
+import com.besha.recallai.core.domain.usecase.GetRelativeTimeUseCase
 import com.besha.recallai.core.domain.usecase.ObserveAuthStateUseCase
+import com.besha.recallai.core.domain.usecase.ObserveCollectionsUseCase
+import com.besha.recallai.core.domain.usecase.RefreshCollectionsUseCase
 import com.besha.recallai.core.domain.usecase.RetryProcessingUseCase
 import com.besha.recallai.core.domain.usecase.SyncProcessingUpdatesUseCase
-import com.besha.recallai.core.domain.util.whileCollected
 import com.besha.recallai.core.domain.util.onFailure
+import com.besha.recallai.core.domain.util.whileCollected
 import com.besha.recallai.core.model.AuthState
 import com.besha.recallai.core.model.Document
 import com.besha.recallai.core.model.DocumentStatus
 import com.besha.recallai.core.model.User
-import com.besha.recallai.core.domain.usecase.GetRelativeTimeUseCase
 import com.besha.recallai.feature.library.domain.usecase.GetTimeOfDayUseCase
 import com.besha.recallai.feature.library.domain.usecase.ObserveDocumentsUseCase
 import com.besha.recallai.feature.library.domain.usecase.RefreshDocumentsUseCase
@@ -47,6 +49,8 @@ internal class LibraryViewModel @Inject constructor(
     private val syncProcessingUpdates: SyncProcessingUpdatesUseCase,
     private val getRelativeTime: GetRelativeTimeUseCase,
     private val getTimeOfDay: GetTimeOfDayUseCase,
+    observeCollections: ObserveCollectionsUseCase,
+    private val refreshCollections: RefreshCollectionsUseCase,
 ) : ViewModel() {
 
     /** Flags owned by this screen. [hasRefreshedOnce] ends the first-load skeleton even if the refresh failed. */
@@ -65,7 +69,12 @@ internal class LibraryViewModel @Inject constructor(
         .map<List<Document>, List<Document>?> { it }
         .onStart { emit(null) }
 
-    val state: StateFlow<LibraryState> = combine(observeAuthState(), documents, flags) { auth, docs, ui ->
+    val state: StateFlow<LibraryState> = combine(
+        observeAuthState(),
+        documents,
+        flags,
+        observeCollections(),
+    ) { auth, docs, ui, collections ->
         val user = (auth as? AuthState.SignedIn)?.user
         val rows = docs.orEmpty().map { it.toUi(isRetrying = it.id in ui.retryingIds) }
         LibraryState(
@@ -79,6 +88,7 @@ internal class LibraryViewModel @Inject constructor(
             isRefreshing = ui.isRefreshing,
             isAddSheetOpen = ui.isAddSheetOpen,
             isImporting = ui.isImporting,
+            collections = collections.map { CollectionCardUi(it.id, it.name, it.documentCount) },
         )
     }
         // Live processing status only while the screen observes the state.
@@ -116,6 +126,8 @@ internal class LibraryViewModel @Inject constructor(
         if (flags.value.isRefreshing) return
         // Only a pull shows the refresh indicator; the first load shows skeletons instead.
         flags.update { it.copy(isRefreshing = isUserInitiated) }
+        // Silent: the cached collections still show when this fails; the documents' error is reported below.
+        viewModelScope.launch { refreshCollections() }
         viewModelScope.launch {
             val result = refreshDocuments()
             // Flags first: send() waits for a collector, and the screen must not stay "loading" meanwhile.

@@ -14,12 +14,19 @@ import javax.inject.Inject
 internal class ChatRemoteDataSource @Inject constructor(
     private val client: SupabaseClient,
 ) {
-    /** The thread of a scope ([documentId] null = Everything), or null when it has never been used. */
-    suspend fun fetchSession(documentId: String?): Result<ChatSessionDto?, DataError.Network> = safeSupabaseCall {
+    /**
+     * The thread of a scope (both ids null = Everything; at most one is set), or null when it has never been
+     * used. Both columns are filtered: Everything and every collection thread all have a null document_id.
+     */
+    suspend fun fetchSession(
+        documentId: String?,
+        collectionId: String?,
+    ): Result<ChatSessionDto?, DataError.Network> = safeSupabaseCall {
         client.from(SESSIONS)
             .select {
                 filter {
                     if (documentId == null) exact("document_id", null) else eq("document_id", documentId)
+                    if (collectionId == null) exact("collection_id", null) else eq("collection_id", collectionId)
                 }
             }
             .decodeSingleOrNull<ChatSessionDto>()

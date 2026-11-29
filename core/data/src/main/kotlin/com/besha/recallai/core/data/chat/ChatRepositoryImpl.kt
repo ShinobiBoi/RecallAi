@@ -41,7 +41,7 @@ internal class ChatRepositoryImpl @Inject constructor(
         dao.observeThread(scope.key).map { rows -> rows.map { it.toChatMessage() } }
 
     override suspend fun refreshThread(scope: ChatScope): EmptyResult<DataError.Network> {
-        val session = when (val result = remote.fetchSession(scope.documentIdOrNull)) {
+        val session = when (val result = remote.fetchSession(scope.documentIdOrNull, scope.collectionIdOrNull)) {
             is Result.Error -> return result
             is Result.Success -> result.data
         }
@@ -71,7 +71,7 @@ internal class ChatRepositoryImpl @Inject constructor(
         dao.upsert(listOf(pending))
         var finished = false
         try {
-            streamSource.stream(question.trim(), scope.documentIdOrNull).collect { event ->
+            streamSource.stream(question.trim(), scope.documentIdOrNull, scope.collectionIdOrNull).collect { event ->
                 val mapped = event.toStreamEvent(scope, pending) ?: return@collect
                 if (mapped is ChatStreamEvent.Answered || mapped is ChatStreamEvent.NoAnswer) {
                     finished = true
@@ -100,7 +100,7 @@ internal class ChatRepositoryImpl @Inject constructor(
     }
 
     override suspend fun startNewChat(scope: ChatScope): EmptyResult<DataError.Network> {
-        val session = when (val result = remote.fetchSession(scope.documentIdOrNull)) {
+        val session = when (val result = remote.fetchSession(scope.documentIdOrNull, scope.collectionIdOrNull)) {
             is Result.Error -> return result
             is Result.Success -> result.data
         }

@@ -18,10 +18,10 @@ internal class SearchRepositoryImpl @Inject constructor(
     private val clock: Clock,
 ) : SearchRepository {
 
-    override suspend fun search(query: String): Result<List<SearchHit>, DataError.Network> {
+    override suspend fun search(query: String, collectionId: String?): Result<List<SearchHit>, DataError.Network> {
         val cleaned = query.cleanQuery()
         if (cleaned.isEmpty()) return Result.Success(emptyList())
-        return remote.search(cleaned).map { response ->
+        return remote.search(cleaned, collectionId).map { response ->
             response.results.map { it.toSearchHit() }.sortedByDescending { it.similarity }
         }
     }

@@ -12,9 +12,13 @@ import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import assertk.assertions.prop
 import com.besha.recallai.core.designsystem.util.UiText
+import com.besha.recallai.core.domain.usecase.ObserveCollectionsUseCase
+import com.besha.recallai.core.domain.usecase.RefreshCollectionsUseCase
 import com.besha.recallai.core.domain.util.DataError
 import com.besha.recallai.core.domain.util.Result
+import com.besha.recallai.core.model.Collection
 import com.besha.recallai.core.model.SearchHit
+import com.besha.recallai.core.testing.FakeCollectionRepository
 import com.besha.recallai.core.testing.FakeSearchRepository
 import com.besha.recallai.core.testing.MainDispatcherExtension
 import com.besha.recallai.feature.search.domain.usecase.ClearRecentSearchesUseCase
@@ -39,6 +43,7 @@ class SearchViewModelTest {
     val mainDispatcher = MainDispatcherExtension()
 
     private val repository = FakeSearchRepository()
+    private val collections = FakeCollectionRepository()
     private val hit = SearchHit(
         chunkId = "c1",
         documentId = "d1",
@@ -54,6 +59,8 @@ class SearchViewModelTest {
         searchDocuments = SearchDocumentsUseCase(repository),
         removeRecentSearch = RemoveRecentSearchUseCase(repository),
         clearRecentSearches = ClearRecentSearchesUseCase(repository),
+        observeCollections = ObserveCollectionsUseCase(collections),
+        refreshCollections = RefreshCollectionsUseCase(collections),
     )
 
     @Test
@@ -92,6 +99,55 @@ class SearchViewModelTest {
             assertThat(done.recentSearches).containsExactly("spaced repetition")
         }
         assertThat(repository.searches).containsExactly("spaced repetition")
+    }
+
+    @Test
+    fun `a collection route searches only that collection, and switching scope searches again`() = runTest {
+        collections.collections.value = listOf(
+            Collection("c1", "Subject A", listOf("d1"), 0, 1),
+            Collection("c2", "Empty", emptyList(), 0, 2),
+        )
+        val viewModel = createViewModel(SavedStateHandle(mapOf(ARG_COLLECTION_ID to "c1")))
+        viewModel.state.test {
+            val start = expectMostRecentItem()
+            assertThat(start.collectionId).isEqualTo("c1")
+            assertThat(start.collectionName).isEqualTo("Subject A")
+            assertThat(start.showsScopeChip).isTrue()
+            assertThat(start.scopeOptions.map { it.name to it.isEnabled }).containsExactly("Empty" to false, "Subject A" to true)
+
+            viewModel.onAction(SearchAction.OnQueryChange("memory"))
+            viewModel.onAction(SearchAction.OnSubmit)
+            viewModel.onAction(SearchAction.OnScopeSelect(null))
+            assertThat(expectMostRecentItem().collectionId).isNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(repository.searches).containsExactly("memory", "memory")
+        assertThat(repository.searchCollections).containsExactly("c1", null)
+        assertThat(collections.refreshCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun `picking the same scope again doesn't search again, and the scope survives process death`() = runTest {
+        collections.collections.value = listOf(Collection("c1", "Subject A", listOf("d1"), 0, 1))
+        val savedState = SavedStateHandle()
+        val viewModel = createViewModel(savedState)
+        viewModel.onAction(SearchAction.OnQueryChange("memory"))
+        viewModel.onAction(SearchAction.OnSubmit)
+        viewModel.onAction(SearchAction.OnScopeSelect(null))
+        assertThat(repository.searches).containsExactly("memory")
+
+        viewModel.onAction(SearchAction.OnScopeSelect("c1"))
+        // After process death the scope picked here wins over the route's argument.
+        val restored = createViewModel(
+            SavedStateHandle(savedState.keys().associateWith { savedState.get<Any>(it) } + (ARG_COLLECTION_ID to "c9")),
+        )
+        restored.state.test { assertThat(expectMostRecentItem().collectionId).isEqualTo("c1") }
+        assertThat(repository.searchCollections.last()).isEqualTo("c1")
+    }
+
+    @Test
+    fun `without collections there is no scope chip`() = runTest {
+        createViewModel().state.test { assertThat(expectMostRecentItem().showsScopeChip).isFalse() }
     }
 
     @Test

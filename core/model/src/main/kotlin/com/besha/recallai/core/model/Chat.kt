@@ -1,11 +1,13 @@
 package com.besha.recallai.core.model
 
-/** What a chat may read (M6): everything, or one document. Each scope has one thread. */
+/** What a chat may read: everything, one document (M6) or one collection (M7). Each scope has one thread. */
 sealed interface ChatScope {
     data object Everything : ChatScope
     data class Document(val documentId: String) : ChatScope
+    data class Collection(val collectionId: String) : ChatScope
 
     val documentIdOrNull: String? get() = (this as? Document)?.documentId
+    val collectionIdOrNull: String? get() = (this as? Collection)?.collectionId
 }
 
 enum class ChatRole { USER, ASSISTANT }

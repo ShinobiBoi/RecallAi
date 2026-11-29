@@ -1,6 +1,6 @@
 # M7: Collections (scoped Ask and Search)
 
-> Level 2 plan for M7 (PLAN §7). Written 2026-11-28. **Approve before coding.**
+> Level 2 plan for M7 (PLAN §7). Written 2026-11-28. **Approved by the user on 2026-11-28.** M6 was ticked the same day and coding started.
 > Scope change by the user on 2026-11-28: collections were out of MVP scope; they are now in (only collections, not tags).
 
 **Goal:** a user groups their documents into named **collections** (e.g. "Subject A" = two lecture PDFs), adds and removes documents, and can then **Ask** and **Search** only inside one collection.
@@ -28,7 +28,7 @@ My calls (say if you disagree):
    - Creating and renaming use a small dialog with one text field.
 9. **"Ask" / "Search" on a collection** switch to the Ask or Search tab with that collection pre-selected (cross-feature lambda in `:app`; the scope is passed as a route argument).
 
-Open questions for you:
+Open questions (answered 2026-11-28: the user approved the plan as written, so both take the defaults below):
 - **A.** Is "Library row + Collections screen + collection detail" the UI you want, or would you rather keep collections only inside the Ask/Search scope sheets (smaller: no new screens, just "New collection" and pick documents from the sheet)?
 - **B.** Should search scope be remembered between app launches? My default: no, Search always starts at "All documents" unless opened from a collection.
 
@@ -100,3 +100,21 @@ Open questions for you:
 - `./gradlew assembleDebug` and all unit tests pass.
 - Server checks from step 1 (cross-user insert refused, filtered match returns only members, advisors clean apart from the 2 old warnings).
 - Device demo above, plus: rename a collection and see the Ask top bar update; delete a document that is in a collection and see the collection's count drop; sign out and in and see collections restored from the server.
+
+## Status (2026-11-28)
+Code complete: `assembleDebug` passes and 331 unit tests pass (up from 297). **Migration "collections" applied and `search` v2 / `chat` v3 deployed on 2026-11-28** with your OK; the server checks from step 1 passed (see PLAN notes). No device demo yet.
+
+### Order of release
+1. Apply migration `20261130000000_collections.sql` (tables, RLS, `chat_sessions.collection_id`, `match_chunks` v3).
+2. Deploy `search` (v2) and `chat` (v3) together with `_shared/answer.ts`. The old `search` v1 still works after step 1 (it calls `match_chunks` with named arguments and the new ones default to null), and so does `chat` v2, so step 1 can go first safely.
+3. Install the new app build.
+
+### Deviations from the plan
+- **No `SearchScope` type.** `SearchRepository.search(query, collectionId: String? = null)` is enough for two cases; Ask keeps `ChatScope` with the new `Collection` branch.
+- **No Room foreign keys** on `collection_documents`. A refresh can bring links to documents not cached yet, and the documents cache upserts (no cascade). Reads join `collection_documents` with `documents` instead, so a deleted document disappears from its collections at once; the next refresh cleans the links.
+- **Search's scope sheet disables empty collections by document count**, not Ready count (Search has no document statuses). Ask's sheet uses the Ready count, as planned.
+- **The Library's "New collection" card** (shown when you have none) opens the Collections screen with the name dialog open (`CollectionsRoute(createNew = true)`); creating a collection there opens it so documents can be added.
+- **Detail's Collection row** is its own small card above the info card, with a multi-select sheet ("New collection" inside it ticks the new one; nothing is saved for the document until Done).
+- The search scope survives process death only (SavedStateHandle), as decision B says; it is not remembered between launches.
+- **Not written:** Deno tests for the new request validation in `search` / `chat` (no Deno here, as before).
+- Shared pieces added to `core:designsystem`: `CollectionNameDialog`, `CollectionError.toUiText()`, `EmptyPlaceholder(action = ...)`, `RecallIcons.Folder` / `More` / `Edit`.

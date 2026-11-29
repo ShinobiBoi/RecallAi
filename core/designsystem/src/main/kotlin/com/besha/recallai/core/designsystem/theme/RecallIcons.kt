@@ -154,7 +154,21 @@ object RecallIcons {
         strokeIcon("Trash", "M4 7h16M9 7V4.5h6V7M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5L18 7M10 11v6M14 11v6")
     }
 
-    private const val EYE_OUTLINE = "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"
+    /** Collections (M7). */
+    val Folder: ImageVector by lazy {
+        strokeIcon("Folder", "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z")
+    }
+
+    /** Vertical three dots (the design's `i-more`, filled circles drawn as round-capped dots). */
+    val More: ImageVector by lazy {
+        strokeIcon("More", "M12 5h.01", "M12 12h.01", "M12 19h.01", strokeWidth = 3f)
+    }
+
+    val Edit: ImageVector by lazy {
+        strokeIcon("Edit", "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z")
+    }
+
+    private const val EYE_OUTLINE ="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"
     private const val EYE_PUPIL = "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"
 
     private fun strokeIcon(

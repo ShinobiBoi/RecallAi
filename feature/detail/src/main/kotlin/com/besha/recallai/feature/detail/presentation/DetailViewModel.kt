@@ -4,18 +4,23 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.besha.recallai.core.designsystem.util.toUiText
+import com.besha.recallai.core.domain.usecase.CreateCollectionUseCase
 import com.besha.recallai.core.domain.usecase.GetQuestionSuggestionsUseCase
 import com.besha.recallai.core.domain.usecase.GetRelativeTimeUseCase
 import com.besha.recallai.core.domain.usecase.ObserveChatThreadUseCase
+import com.besha.recallai.core.domain.usecase.ObserveCollectionsUseCase
 import com.besha.recallai.core.domain.usecase.RetryProcessingUseCase
 import com.besha.recallai.core.domain.usecase.SyncProcessingUpdatesUseCase
+import com.besha.recallai.core.domain.util.CollectionError
+import com.besha.recallai.core.domain.util.Result
 import com.besha.recallai.core.domain.util.onFailure
 import com.besha.recallai.core.domain.util.whileCollected
+import com.besha.recallai.core.model.ChatScope
 import com.besha.recallai.feature.detail.domain.usecase.DeleteDocumentUseCase
 import com.besha.recallai.feature.detail.domain.usecase.GenerateSummaryUseCase
 import com.besha.recallai.feature.detail.domain.usecase.GetLocalDateUseCase
 import com.besha.recallai.feature.detail.domain.usecase.ObserveDocumentUseCase
-import com.besha.recallai.core.model.ChatScope
+import com.besha.recallai.feature.detail.domain.usecase.SetDocumentCollectionsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +48,9 @@ internal class DetailViewModel @Inject constructor(
     private val getLocalDate: GetLocalDateUseCase,
     observeChatThread: ObserveChatThreadUseCase,
     private val getSuggestions: GetQuestionSuggestionsUseCase,
+    observeCollections: ObserveCollectionsUseCase,
+    private val createCollection: CreateCollectionUseCase,
+    private val setDocumentCollections: SetDocumentCollectionsUseCase,
 ) : ViewModel() {
 
     /** Type-safe navigation stores route arguments under their property names. */
@@ -80,12 +88,19 @@ internal class DetailViewModel @Inject constructor(
 
     private val chatMessageCount = observeChatThread(ChatScope.Document(documentId)).map { it.size }
 
-    val state: StateFlow<DetailState> = combine(document, ui, chatMessageCount) { document, ui, messageCount ->
+    val state: StateFlow<DetailState> = combine(
+        document,
+        ui,
+        chatMessageCount,
+        observeCollections(),
+    ) { document, ui, messageCount, collections ->
         if (document == null) {
             ui.copy(title = "", content = DetailContent.Loading)
         } else {
             ui.copy(
                 title = document.title,
+                collections = collections.sortedBy { it.name.lowercase() }
+                    .map { DocumentCollectionUi(it.id, it.name, isMember = it.contains(document.id)) },
                 askSuggestions = getSuggestions(ChatScope.Document(document.id), listOf(document)),
                 chatMessageCount = messageCount,
                 content = document.toDetailContent(
@@ -111,6 +126,68 @@ internal class DetailViewModel @Inject constructor(
             DetailAction.OnDeleteConfirm -> delete()
             is DetailAction.OnAskInputChange -> ui.update { it.copy(askInput = action.text) }
             DetailAction.OnAskSent -> ui.update { it.copy(askInput = "") }
+            DetailAction.OnCollectionsClick -> ui.update {
+                it.copy(
+                    isCollectionsSheetVisible = true,
+                    collectionsSelection = state.value.memberCollections.mapTo(HashSet()) { c -> c.id },
+                )
+            }
+            is DetailAction.OnCollectionToggle -> ui.update {
+                val selection = it.collectionsSelection
+                val id = action.collectionId
+                it.copy(collectionsSelection = if (id in selection) selection - id else selection + id)
+            }
+            DetailAction.OnCollectionsDismiss -> ui.update { it.copy(isCollectionsSheetVisible = false) }
+            DetailAction.OnCollectionsConfirm -> saveCollections()
+            DetailAction.OnNewCollectionClick -> ui.update { it.copy(newCollectionDialog = NewCollectionDialogUi("")) }
+            is DetailAction.OnNewCollectionNameChange -> ui.update {
+                it.copy(newCollectionDialog = it.newCollectionDialog?.copy(name = action.name, error = null))
+            }
+            DetailAction.OnNewCollectionDismiss -> ui.update { it.copy(newCollectionDialog = null) }
+            DetailAction.OnNewCollectionConfirm -> createAndSelect()
+        }
+    }
+
+    private fun saveCollections() {
+        if (ui.value.isSavingCollections) return
+        val selection = ui.value.collectionsSelection
+        ui.update { it.copy(isSavingCollections = true) }
+        viewModelScope.launch {
+            val result = setDocumentCollections(documentId, selection)
+            ui.update {
+                it.copy(
+                    isSavingCollections = false,
+                    // On failure the sheet stays open with the ticks, to try again.
+                    isCollectionsSheetVisible = result is Result.Error,
+                )
+            }
+            result.onFailure { error -> _events.send(DetailEvent.ShowMessage(error.toUiText())) }
+        }
+    }
+
+    /** A collection made from the sheet starts ticked; nothing is saved for this document until Done. */
+    private fun createAndSelect() {
+        val dialog = ui.value.newCollectionDialog ?: return
+        if (dialog.isSaving) return
+        ui.update { it.copy(newCollectionDialog = dialog.copy(isSaving = true, error = null)) }
+        viewModelScope.launch {
+            when (val result = createCollection(dialog.name)) {
+                is Result.Success -> ui.update {
+                    it.copy(newCollectionDialog = null, collectionsSelection = it.collectionsSelection + result.data.id)
+                }
+                is Result.Error -> {
+                    val error = result.error
+                    ui.update {
+                        it.copy(
+                            newCollectionDialog = it.newCollectionDialog?.copy(
+                                isSaving = false,
+                                error = (error as? CollectionError.Name)?.error?.toUiText(),
+                            ),
+                        )
+                    }
+                    if (error is CollectionError.Data) _events.send(DetailEvent.ShowMessage(error.toUiText()))
+                }
+            }
         }
     }
 

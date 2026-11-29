@@ -11,6 +11,7 @@ import javax.inject.Inject
 internal class SearchDocumentsUseCase @Inject constructor(
     private val searchRepository: SearchRepository,
 ) {
-    suspend operator fun invoke(query: String): Result<List<SearchHit>, DataError.Network> =
-        searchRepository.search(query).onSuccess { searchRepository.addRecentSearch(query) }
+    /** [collectionId] limits the search to that collection's documents (M7); recents stay global. */
+    suspend operator fun invoke(query: String, collectionId: String? = null): Result<List<SearchHit>, DataError.Network> =
+        searchRepository.search(query, collectionId).onSuccess { searchRepository.addRecentSearch(query) }
 }

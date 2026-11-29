@@ -79,11 +79,12 @@ Status colours (amber, green) are not M3 roles, so expose them through a small `
 | SignIn, SignUp | M1 | Hide the Google button and the "or" divider. Hide "Forgot password" unless it's built. |
 | Nav | M1 | **4 tabs**: Library, Search, Ask, Profile (Study is hidden). |
 | Settings | M1 | Sign-out (and account info) only. |
-| Main (Library), LibraryEmpty, LibraryLoading, AddContent | M2 | No Collections row and no type chips (PDF only). The Add sheet shows **only** "Upload PDF". Hide "Explore with a sample". |
+| Main (Library), LibraryEmpty, LibraryLoading, AddContent | M2 | No type chips (PDF only). The Collections row came back in M7. The Add sheet shows **only** "Upload PDF". Hide "Explore with a sample". |
 | LibraryProcessing, DetailProcessing, DetailFailed | M3 | Stages: extracting → embedding → summarizing. Copy that mentions images/OCR is out of scope. |
-| DetailSummary, DetailInfo | M4 | Detail tabs: **Summary / Ask / Details** only. Hide suggested tags and Collection/Tags rows. |
+| DetailSummary, DetailInfo | M4 | Detail tabs: **Summary / Ask / Details** only. Hide suggested tags and the Tags row (the Collection row came back in M7). |
 | Search, SearchResults | M5 | Drop the type filter chips (PDF only). |
-| AskEmpty, AskStreaming, AskAnswer, AskNoAnswer, AskScope, DetailAsk, Viewer | M6 | Scope: "This document" / "Everything" (no Collection). Hide the "Make flashcards" / "Save to note" actions. |
+| AskEmpty, AskStreaming, AskAnswer, AskNoAnswer, AskScope, DetailAsk, Viewer | M6 | Scope: "This document" / "Everything" (Collection added in M7). Hide the "Make flashcards" / "Save to note" actions. |
+| Collections | M7 | Collections list only: hide the Collections / Tags switch and the "Your tags" section. A collection's own screen has no artboard; it reuses the top bar, buttons and document cards. Also M7: the Library "Collections" row (Main), the Detail "Collection" row (DetailInfo), the Collection option in AskScope, and a scope chip on Search. |
 | LibraryDark | all | Dark-theme reference (imports Main in dark mode). |
 
-Hidden for the MVP and not copied here: note editor, collections & tags, study decks, flashcards, quizzes. They remain on the canvas.
+Hidden for the MVP and not copied here: note editor, tags, study decks, flashcards, quizzes. (Collections are in scope since M7.) They remain on the canvas.

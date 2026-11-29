@@ -32,14 +32,17 @@ import com.besha.recallai.core.designsystem.theme.RecallIcons
 import com.besha.recallai.feature.ask.presentation.AskRoute
 import com.besha.recallai.feature.ask.presentation.DocumentChatRoute
 import com.besha.recallai.feature.ask.presentation.askGraph
-import com.besha.recallai.feature.search.presentation.SearchRoute
-import com.besha.recallai.feature.search.presentation.searchGraph
+import com.besha.recallai.feature.collections.presentation.CollectionDetailRoute
+import com.besha.recallai.feature.collections.presentation.CollectionsRoute
+import com.besha.recallai.feature.collections.presentation.collectionsGraph
 import com.besha.recallai.feature.detail.presentation.DetailRoute
 import com.besha.recallai.feature.detail.presentation.detailGraph
 import com.besha.recallai.feature.library.presentation.LibraryRoute
 import com.besha.recallai.feature.library.presentation.libraryGraph
 import com.besha.recallai.feature.profile.presentation.ProfileRoute
 import com.besha.recallai.feature.profile.presentation.profileGraph
+import com.besha.recallai.feature.search.presentation.SearchRoute
+import com.besha.recallai.feature.search.presentation.searchGraph
 import com.besha.recallai.feature.viewer.presentation.ViewerRoute
 import com.besha.recallai.feature.viewer.presentation.viewerGraph
 import kotlin.reflect.KClass
@@ -52,7 +55,7 @@ private enum class TopLevelTab(
 ) {
     // The design marks the selected tab with the tonal pill, not a filled icon variant.
     Library(LibraryRoute, LibraryRoute::class, R.string.tab_library, RecallIcons.Library),
-    Search(SearchRoute, SearchRoute::class, R.string.tab_search, RecallIcons.Search),
+    Search(SearchRoute(), SearchRoute::class, R.string.tab_search, RecallIcons.Search),
     Ask(AskRoute(), AskRoute::class, R.string.tab_ask, RecallIcons.Chat),
     Profile(ProfileRoute, ProfileRoute::class, R.string.tab_profile, RecallIcons.User),
 }
@@ -94,6 +97,33 @@ fun MainScaffold(modifier: Modifier = Modifier) {
                 onProfileClick = { navController.navigateToTab(TopLevelTab.Profile) },
                 onDocumentClick = { documentId ->
                     navController.navigate(DetailRoute(documentId)) { launchSingleTop = true }
+                },
+                onCollectionsClick = { navController.navigate(CollectionsRoute()) { launchSingleTop = true } },
+                onCollectionClick = { collectionId ->
+                    navController.navigate(CollectionDetailRoute(collectionId)) { launchSingleTop = true }
+                },
+                onNewCollectionClick = {
+                    navController.navigate(CollectionsRoute(createNew = true)) { launchSingleTop = true }
+                },
+            )
+            collectionsGraph(
+                onBack = { navController.popBackStack() },
+                onOpenCollection = { collectionId ->
+                    navController.navigate(CollectionDetailRoute(collectionId)) { launchSingleTop = true }
+                },
+                onOpenDocument = { documentId ->
+                    navController.navigate(DetailRoute(documentId)) { launchSingleTop = true }
+                },
+                // A fresh tab entry scoped to the collection, like "Search everything instead" below.
+                onAsk = { collectionId ->
+                    navController.navigate(AskRoute(collectionId = collectionId)) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    }
+                },
+                onSearch = { collectionId ->
+                    navController.navigate(SearchRoute(collectionId = collectionId)) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    }
                 },
             )
             detailGraph(

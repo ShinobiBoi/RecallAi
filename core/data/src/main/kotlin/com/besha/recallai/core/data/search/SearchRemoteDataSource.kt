@@ -16,7 +16,10 @@ import kotlinx.serialization.json.Json
 import javax.inject.Inject
 
 @Serializable
-internal data class SearchRequestDto(val query: String)
+internal data class SearchRequestDto(
+    val query: String,
+    @SerialName("collection_id") val collectionId: String? = null,
+)
 
 @Serializable
 internal data class SearchResponseDto(val results: List<SearchResultDto> = emptyList())
@@ -41,8 +44,8 @@ internal class SearchRemoteDataSource @Inject constructor(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun search(query: String): Result<SearchResponseDto, DataError.Network> = safeSupabaseCall {
-        val body = json.encodeToString(SearchRequestDto.serializer(), SearchRequestDto(query))
+    suspend fun search(query: String, collectionId: String?): Result<SearchResponseDto, DataError.Network> = safeSupabaseCall {
+        val body = json.encodeToString(SearchRequestDto.serializer(), SearchRequestDto(query, collectionId))
         val response = client.functions.invoke(function = FUNCTION) {
             contentType(ContentType.Application.Json)
             setBody(body)

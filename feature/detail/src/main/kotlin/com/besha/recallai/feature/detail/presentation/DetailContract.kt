@@ -1,13 +1,14 @@
 package com.besha.recallai.feature.detail.presentation
 
+import androidx.compose.runtime.Immutable
 import com.besha.recallai.core.designsystem.components.StageState
 import com.besha.recallai.core.designsystem.util.UiText
 import com.besha.recallai.core.model.DocumentError
 import com.besha.recallai.core.model.DocumentStatus
 import com.besha.recallai.core.model.KeyPoint
+import com.besha.recallai.core.model.MarkedSegment
 import com.besha.recallai.core.model.QuestionSuggestion
 import com.besha.recallai.core.model.RelativeTime
-import com.besha.recallai.core.model.MarkedSegment
 import java.time.LocalDate
 
 internal data class DetailState(
@@ -25,6 +26,30 @@ internal data class DetailState(
     val askInput: String = "",
     val askSuggestions: List<QuestionSuggestion> = emptyList(),
     val chatMessageCount: Int = 0,
+    /** All the user's collections, by name, marking the ones this document is in (M7). */
+    val collections: List<DocumentCollectionUi> = emptyList(),
+    val isCollectionsSheetVisible: Boolean = false,
+    /** Ticked collections in the open sheet. */
+    val collectionsSelection: Set<String> = emptySet(),
+    val isSavingCollections: Boolean = false,
+    /** "New collection" from the sheet. */
+    val newCollectionDialog: NewCollectionDialogUi? = null,
+) {
+    val memberCollections: List<DocumentCollectionUi> get() = collections.filter { it.isMember }
+}
+
+@Immutable
+internal data class DocumentCollectionUi(
+    val id: String,
+    val name: String,
+    val isMember: Boolean,
+)
+
+@Immutable
+internal data class NewCollectionDialogUi(
+    val name: String,
+    val error: UiText? = null,
+    val isSaving: Boolean = false,
 )
 
 /** Summary / Ask / Details (README: Flashcards and Quizzes are out of scope). */
@@ -108,6 +133,15 @@ internal sealed interface DetailAction {
 
     /** The typed question was handed to the document chat: clear the field. */
     data object OnAskSent : DetailAction
+
+    data object OnCollectionsClick : DetailAction
+    data class OnCollectionToggle(val collectionId: String) : DetailAction
+    data object OnCollectionsConfirm : DetailAction
+    data object OnCollectionsDismiss : DetailAction
+    data object OnNewCollectionClick : DetailAction
+    data class OnNewCollectionNameChange(val name: String) : DetailAction
+    data object OnNewCollectionConfirm : DetailAction
+    data object OnNewCollectionDismiss : DetailAction
 }
 
 internal sealed interface DetailEvent {

@@ -1,0 +1,39 @@
+<resources>
+    <string name="cd_back">Back</string>
+    <string name="collections_title">Collections</string>
+    <string name="collections_new">New collection</string>
+    <string name="collections_new_short">New</string>
+    <string name="collections_empty_title">No collections yet</string>
+    <string name="collections_empty_body">Group documents, like one subject\'s lectures, then ask or search only inside them.</string>
+    <string name="collection_meta">%1$s · updated %2$s</string>
+    <string name="cd_collection_menu">More options for %1$s</string>
+    <string name="collection_rename">Rename</string>
+    <string name="collection_delete">Delete</string>
+    <string name="delete_collection_title">Delete %1$s?</string>
+    <string name="delete_collection_body">The collection and its Ask conversation are deleted. Its documents stay in your library.</string>
+
+    <string name="collection_ask">Ask</string>
+    <string name="collection_search">Search</string>
+    <string name="collection_add_documents">Add</string>
+    <string name="collection_empty_title">No documents yet</string>
+    <string name="collection_empty_body">Add documents from your library to ask or search only inside them.</string>
+    <string name="collection_none_ready">None of these documents is ready yet. Ask works once one has finished processing.</string>
+    <string name="cd_remove_document">Remove %1$s from this collection</string>
+
+    <string name="pick_title">Add documents</string>
+    <string name="pick_empty">Every document in your library is already in this collection.</string>
+    <string name="pick_done">Done</string>
+    <plurals name="pick_add">
+        <item quantity="one">Add %1$d document</item>
+        <item quantity="other">Add %1$d documents</item>
+    </plurals>
+
+    <plurals name="documents_count">
+        <item quantity="one">%1$d document</item>
+        <item quantity="other">%1$d documents</item>
+    </plurals>
+    <plurals name="pages_count">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+</resources>

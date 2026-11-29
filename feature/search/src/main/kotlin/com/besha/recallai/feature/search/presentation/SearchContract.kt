@@ -13,8 +13,27 @@ internal data class SearchState(
     val submittedQuery: String? = null,
     val recentSearches: List<String> = emptyList(),
     val results: SearchResults = SearchResults.Idle,
+    /** The collection searched (M7); null = all documents. */
+    val collectionId: String? = null,
+    /** Name of [collectionId]; null while unknown or for all documents. */
+    val collectionName: String? = null,
+    /** The user's collections, for the scope sheet. The chip shows only when there is at least one. */
+    val scopeOptions: List<SearchScopeOptionUi> = emptyList(),
+    val isScopeSheetVisible: Boolean = false,
 ) {
     val isShowingResults: Boolean get() = submittedQuery != null
+    val showsScopeChip: Boolean get() = scopeOptions.isNotEmpty() || collectionId != null
+}
+
+/** A collection row of the scope sheet ("All documents" is drawn separately). */
+@Immutable
+internal data class SearchScopeOptionUi(
+    val collectionId: String,
+    val name: String,
+    val documentCount: Int,
+) {
+    /** An empty collection can't be searched (M7 decision 7). */
+    val isEnabled: Boolean get() = documentCount > 0
 }
 
 internal sealed interface SearchResults {
@@ -62,4 +81,9 @@ internal sealed interface SearchAction {
     /** Back arrow or system back in the results view: return to recent searches. */
     data object OnBackClick : SearchAction
     data object OnRetry : SearchAction
+    data object OnScopeClick : SearchAction
+    data object OnScopeDismiss : SearchAction
+
+    /** [collectionId] null = all documents. */
+    data class OnScopeSelect(val collectionId: String?) : SearchAction
 }

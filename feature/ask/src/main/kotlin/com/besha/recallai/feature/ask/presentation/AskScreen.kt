@@ -148,9 +148,9 @@ internal fun AskScreen(
                     emptyContent(state, onAction, onAddDocument)
                 } else {
                     item(key = "header") {
-                        if (state.documentTitle != null) {
+                        state.scopeName?.let { scopeName ->
                             Text(
-                                text = stringResource(R.string.answering_from, state.documentTitle),
+                                text = stringResource(R.string.answering_from, scopeName),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -164,7 +164,11 @@ internal fun AskScreen(
             ChatInputBar(
                 input = state.input,
                 hint = stringResource(
-                    if (state.scope is ChatScope.Document) R.string.input_hint_document else R.string.input_hint_everything,
+                    when (state.scope) {
+                        is ChatScope.Document -> R.string.input_hint_document
+                        is ChatScope.Collection -> R.string.input_hint_collection
+                        ChatScope.Everything -> R.string.input_hint_everything
+                    },
                 ),
                 busyHint = stringResource(R.string.input_answering),
                 sendContentDescription = stringResource(R.string.cd_send),
@@ -191,7 +195,7 @@ internal fun AskScreen(
     }
     if (state.isNewChatDialogVisible) {
         NewChatDialog(
-            scopeName = state.documentTitle ?: stringResource(R.string.scope_everything),
+            scopeName = state.scopeName ?: stringResource(R.string.scope_everything),
             onConfirm = { onAction(AskAction.OnNewChatConfirm) },
             onDismiss = { onAction(AskAction.OnNewChatDismiss) },
         )
@@ -236,8 +240,12 @@ private fun AskHeader(state: AskState, onAction: (AskAction) -> Unit, onBack: ()
         }
         if (!state.isScopeLocked) {
             ScopeChip(
-                label = state.documentTitle ?: stringResource(R.string.scope_everything),
-                icon = if (state.scope is ChatScope.Document) RecallIcons.File else RecallIcons.Library,
+                label = state.scopeName ?: stringResource(R.string.scope_everything),
+                icon = when (state.scope) {
+                    is ChatScope.Document -> RecallIcons.File
+                    is ChatScope.Collection -> RecallIcons.Folder
+                    ChatScope.Everything -> RecallIcons.Library
+                },
                 onClick = { onAction(AskAction.OnScopeClick) },
             )
         }
@@ -259,8 +267,14 @@ private fun LazyListScope.emptyContent(state: AskState, onAction: (AskAction) ->
                 Icon(RecallIcons.Spark, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             }
             val isDocument = state.scope is ChatScope.Document
+            val isCollection = state.scope is ChatScope.Collection
             Text(
-                text = stringResource(if (isDocument) R.string.empty_document_title else R.string.empty_title),
+                text = when {
+                    isDocument -> stringResource(R.string.empty_document_title)
+                    isCollection && state.collectionName != null ->
+                        stringResource(R.string.empty_collection_title, state.collectionName)
+                    else -> stringResource(R.string.empty_title)
+                },
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.semantics { heading() },
             )
@@ -269,6 +283,7 @@ private fun LazyListScope.emptyContent(state: AskState, onAction: (AskAction) ->
                     when {
                         state.readyDocumentCount == 0 -> R.string.empty_no_documents
                         isDocument -> R.string.empty_document_body
+                        isCollection -> R.string.empty_collection_body
                         else -> R.string.empty_body
                     },
                 ),
@@ -319,9 +334,9 @@ private fun ChatItem(
         is ChatItemUi.Answer -> AnswerCard(item, onCitationClick)
         is ChatItemUi.Streaming -> StreamingCard(item)
         is ChatItemUi.NoAnswer -> NoAnswerCard(
-            documentTitle = state.documentTitle,
+            documentTitle = state.scopeName,
             onSearchEverything = item.question
-                ?.takeIf { state.scope is ChatScope.Document }
+                ?.takeIf { state.scope !is ChatScope.Everything }
                 ?.let { question -> { onSearchEverything(question) } },
             onAddDocument = onAddDocument,
         )

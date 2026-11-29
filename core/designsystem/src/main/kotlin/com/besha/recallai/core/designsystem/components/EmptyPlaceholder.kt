@@ -22,13 +22,14 @@ import androidx.compose.ui.unit.dp
 import com.besha.recallai.core.designsystem.theme.RecallIcons
 import com.besha.recallai.core.designsystem.theme.RecallTheme
 
-/** Centered icon + title + body, used for empty states and tabs that are not built yet. */
+/** Centered icon + title + body (+ an optional [action] below), used for empty states. */
 @Composable
 fun EmptyPlaceholder(
     icon: ImageVector,
     title: String,
     body: String,
     modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -59,6 +60,9 @@ fun EmptyPlaceholder(
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 280.dp),
         )
+        if (action != null) {
+            Box(Modifier.padding(top = 12.dp).widthIn(max = 280.dp)) { action() }
+        }
     }
 }
 

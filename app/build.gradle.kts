@@ -40,6 +40,7 @@ dependencies {
     implementation(projects.feature.search)
     implementation(projects.feature.ask)
     implementation(projects.feature.viewer)
+    implementation(projects.feature.collections)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

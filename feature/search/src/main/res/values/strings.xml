@@ -30,4 +30,18 @@
     <string name="results_empty_body">Try other words or a broader idea.</string>
     <string name="results_error_title">Search didn\'t work</string>
     <string name="results_retry">Try again</string>
+    <string name="results_empty_body_collection">Nothing in this collection matches. Try other words, or search all your documents.</string>
+    <string name="search_all_instead">Search all documents</string>
+
+    <string name="scope_all">All documents</string>
+    <string name="scope_all_caption">Everything in your library</string>
+    <string name="scope_collection">Collection</string>
+    <string name="scope_sheet_title">Search in</string>
+    <string name="scope_section_collections">Collections</string>
+    <string name="scope_collection_empty">No documents yet</string>
+    <string name="cd_scope">Search in: %1$s. Change</string>
+    <plurals name="scope_documents">
+        <item quantity="one">%1$d document</item>
+        <item quantity="other">%1$d documents</item>
+    </plurals>
 </resources>

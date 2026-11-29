@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.work.WorkManager
 import com.besha.recallai.core.data.database.ChatDao
+import com.besha.recallai.core.data.database.CollectionDao
 import com.besha.recallai.core.data.database.DocumentDao
 import com.besha.recallai.core.data.database.RecallDatabase
 import com.besha.recallai.core.data.database.RecentSearchDao
@@ -33,6 +34,9 @@ internal object DatabaseModule {
 
     @Provides
     fun provideChatDao(database: RecallDatabase): ChatDao = database.chatDao()
+
+    @Provides
+    fun provideCollectionDao(database: RecallDatabase): CollectionDao = database.collectionDao()
 
     /** Initialised on demand with the HiltWorkerFactory from RecallApplication. */
     @Provides

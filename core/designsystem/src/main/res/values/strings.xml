@@ -50,6 +50,16 @@
     <string name="error_payload_too_large">That file is too large.</string>
     <string name="error_disk_full">Your device is out of storage space.</string>
 
+    <!-- Collections (M7): name dialog and name errors, shared by Collections and Detail -->
+    <string name="collection_name_empty">Give the collection a name.</string>
+    <string name="collection_name_too_long">Use at most %1$d characters.</string>
+    <string name="collection_name_duplicate">You already have a collection with this name.</string>
+    <string name="collection_name_label">Name</string>
+    <string name="collection_new_title">New collection</string>
+    <string name="collection_rename_title">Rename collection</string>
+    <string name="collection_create">Create</string>
+    <string name="collection_save">Save</string>
+
     <!-- Relative times (RelativeTimeText.kt) -->
     <string name="time_just_now">Just now</string>
     <plurals name="time_minutes_ago">

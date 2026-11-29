@@ -27,6 +27,13 @@
     </plurals>
     <string name="section_processing">Processing</string>
     <string name="section_needs_attention">Needs attention</string>
+    <string name="section_collections">Collections</string>
+    <string name="collections_see_all">See all</string>
+    <string name="collections_new">New collection</string>
+    <plurals name="collection_documents">
+        <item quantity="one">%1$d document</item>
+        <item quantity="other">%1$d documents</item>
+    </plurals>
     <string name="row_uploading">Uploading · %1$d%%</string>
     <string name="row_extracting">Extracting text</string>
     <string name="row_extracting_page">Extracting text · page %1$d of %2$d</string>

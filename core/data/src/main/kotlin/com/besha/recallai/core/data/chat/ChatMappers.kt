@@ -25,7 +25,11 @@ internal val ChatScope.key: String
     get() = when (this) {
         ChatScope.Everything -> ChatMessageEntity.EVERYTHING_SCOPE
         is ChatScope.Document -> documentId
+        is ChatScope.Collection -> collectionScopeKey(collectionId)
     }
+
+/** A collection's thread in the cache; prefixed so it can't collide with a document id. */
+internal fun collectionScopeKey(collectionId: String): String = "${ChatMessageEntity.COLLECTION_SCOPE_PREFIX}$collectionId"
 
 internal fun List<CitationDto>.toJson(): String = json.encodeToString(citationsSerializer, this)
 

@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 internal data class ChatSessionDto(
     val id: String,
     @SerialName("document_id") val documentId: String? = null,
+    @SerialName("collection_id") val collectionId: String? = null,
 )
 
 @Serializable
@@ -34,6 +35,7 @@ internal data class CitationDto(
 internal data class ChatRequestDto(
     val question: String,
     @SerialName("document_id") val documentId: String? = null,
+    @SerialName("collection_id") val collectionId: String? = null,
 )
 
 // Server-sent events of the chat function (see supabase/functions/chat/index.ts).

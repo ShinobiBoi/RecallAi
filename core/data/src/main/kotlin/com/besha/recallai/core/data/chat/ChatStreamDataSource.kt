@@ -51,8 +51,11 @@ internal class ChatStreamDataSource @Inject constructor(
     }
 
     /** Raw events, in order. Throws [ChatStreamException] on HTTP and network errors. */
-    fun stream(question: String, documentId: String?): Flow<SseEvent> = flow {
-        val body = json.encodeToString(ChatRequestDto.serializer(), ChatRequestDto(question, documentId))
+    fun stream(question: String, documentId: String?, collectionId: String?): Flow<SseEvent> = flow {
+        val body = json.encodeToString(
+            ChatRequestDto.serializer(),
+            ChatRequestDto(question, documentId, collectionId),
+        )
         var refreshed = false
         while (true) {
             val token = supabase.auth.currentAccessTokenOrNull()

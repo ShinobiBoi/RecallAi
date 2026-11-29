@@ -27,6 +27,16 @@
 
     <string name="input_hint_everything">Ask anything in your library</string>
     <string name="input_hint_document">Ask anything about this document</string>
+    <string name="input_hint_collection">Ask anything in this collection</string>
+    <string name="empty_collection_title">Ask %1$s</string>
+    <string name="empty_collection_body">Answers come only from the documents in this collection, each with the page it came from.</string>
+    <string name="scope_section_collections">Collections</string>
+    <string name="scope_section_documents">Documents</string>
+    <string name="scope_collection_empty">No ready documents yet</string>
+    <plurals name="scope_collection_caption">
+        <item quantity="one">%1$d ready document</item>
+        <item quantity="other">%1$d ready documents</item>
+    </plurals>
     <string name="input_answering">Answering…</string>
     <string name="cd_send">Send question</string>
 

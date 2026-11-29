@@ -14,8 +14,10 @@ import com.besha.recallai.core.model.QuestionSuggestion
 internal data class AskState(
     val scope: ChatScope = ChatScope.Everything,
     val isScopeLocked: Boolean = false,
-    /** Title of the scoped document (null for Everything). */
+    /** Title of the scoped document (null for Everything or a collection). */
     val documentTitle: String? = null,
+    /** Name of the scoped collection (M7; null for other scopes). */
+    val collectionName: String? = null,
     val documentPageCount: Int? = null,
     val items: List<ChatItemUi> = emptyList(),
     val suggestions: List<QuestionSuggestion> = emptyList(),
@@ -28,6 +30,9 @@ internal data class AskState(
     val isNewChatDialogVisible: Boolean = false,
 ) {
     val isThreadEmpty: Boolean get() = items.isEmpty()
+
+    /** The scoped document's title or collection's name; null for Everything. */
+    val scopeName: String? get() = documentTitle ?: collectionName
     val canSend: Boolean get() = !isAnswering && input.isNotBlank()
 }
 
@@ -71,13 +76,17 @@ internal data class CitationUi(
     val question: String?,
 )
 
-/** A row of the scope sheet. */
+/** A row of the scope sheet: Everything, a collection (M7) or a document. */
 @Immutable
 internal data class ScopeOptionUi(
     val scope: ChatScope,
     /** Null for Everything. */
     val title: String?,
     val pageCount: Int?,
+    /** Ready documents in a collection; null for the other rows. */
+    val readyCount: Int? = null,
+    /** A collection with no Ready document can't be asked (M7 decision 7). */
+    val isEnabled: Boolean = true,
 )
 
 internal sealed interface AskAction {
